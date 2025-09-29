@@ -45,7 +45,7 @@ class OrderStatus(ApiBase):
                 order_info = self.get_order_status(order)
                 status = order_info['status']
             
-                if status.upper() == 'FILLED':
+                if status != None and status.upper() == 'FILLED':
                     order_filled = True
                     return order_info['price']
 

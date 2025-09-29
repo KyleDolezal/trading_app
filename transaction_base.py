@@ -11,6 +11,7 @@ class TransactionBase:
     def __init__(self, test_mode=False, history=[], logger = logger, currency_client=None, target_symbol=None, equity_client=EquityClient(test_mode=True)):
         self.equity_client = equity_client
         self.test_mode = test_mode
+        self.equity_bought_price = 0
         self.target_symbol= target_symbol
         self.history_length = int(os.getenv('HISTORY_LENGTH'))
         self.change_threshold = float(os.getenv('CHANGE_THRESHOLD'))
@@ -29,7 +30,7 @@ class TransactionBase:
         self.limit_value = float(os.getenv('LIMIT_VALUE', 500))
         self.sales = []
         self.today831am = datetime.datetime.now().replace(hour=8, minute=31, second=0, microsecond=0)
-        self.today245pm = datetime.datetime.now().replace(hour=14, minute=45, second=0, microsecond=0)
+        self.today245pm = datetime.datetime.now().replace(hour=14, minute=59, second=0, microsecond=0)
         self.ema_diff = 0
         self.velocity_threshold = float(os.getenv('VELOCITY_THRESHOLD', 500))
         self.ema_diff_limit = float(os.getenv('EMA_DIFF_LIMIT', 2))
@@ -42,11 +43,10 @@ class TransactionBase:
         time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)
         self.cancel_criteria = {
             'micro_minus_short': time_731am,
+            'equity_snap': time_731am,
             'size': time_731am,
             'equity_direction': time_731am,
-            'price_history_direction':  time_731am,
-            'quick_selloff_criteria': time_731am,
-            'broadbased_selloff': time_731am
+            'price_history_direction':  time_731am
         }
         self.broadbased_reference_ratio = {
             "value": .5,
@@ -98,10 +98,12 @@ class TransactionBase:
         
     def cancel_selloff(self):
         now = datetime.datetime.now()
-
-        logger.info("Checking cancel selloff criteria")
-        logger.info(self.cancel_criteria)
-
+        if self.broadbased_selloff() or (abs((self.quick_selloff_criteria - now).total_seconds()) < 5):
+            return True
+        
+        if self.equity_client.bid_ask_mean(self.target_symbol) > self.equity_bought_price:
+            return True
+        
         for key in self.cancel_criteria.keys():
             if (abs((self.cancel_criteria[key] - now).total_seconds()) > 15):
                 return False
@@ -170,7 +172,6 @@ class TransactionBase:
         logger.info("Longterm value: {}".format(self.currency_client.longterm))
         logger.info("Bid spread: {}".format(self.currency_client.bid_spread))
         logger.info("Size diff: {}".format(self.currency_client.size_diff))
-        logger.info("Short diff: {}".format(self.currency_client.short_size_diff))
         logger.info("Velocity: {}".format(self.velocity()))
         logger.info("Price history increasing: {}".format(self.price_history_increasing()))
         logger.info("Price history decreasing: {}".format(self.price_history_decreasing()))

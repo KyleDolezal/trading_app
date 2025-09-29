@@ -41,6 +41,8 @@ class MockIndexClient(object):
         return True
     def broadbased_up(self):
         return self.broadbased_up_val
+    def bid_ask_mean(self, arg):
+        return 0.0
 
 class MockClient(object):
     def __init__(self):
@@ -73,6 +75,8 @@ class MockClient(object):
         return True
     def broadbased_up(self):
         return self.broadbased_up_val
+    def bid_ask_mean(self, arg):
+        return 0.0
 
 class MockResponse(object):
     def json(param):
@@ -335,7 +339,6 @@ def test_quick_selloff(mocker):
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
     assert tt.cancel_selloff() == False
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 8]
-    tt.cancel_criteria = {'key': datetime.datetime.now()}
     tt.update_quick_selloff_criteria()
     assert tt.cancel_selloff() == True
     
@@ -361,7 +364,6 @@ def test_broadbased_selloff(mocker):
     tt.equity_client.broadbased_snapshot = 1
     assert tt.cancel_selloff() == False
     tt.equity_client.broadbased_snapshot = -1
-    tt.cancel_criteria = {'key': datetime.datetime.now()}
     tt.update_quick_selloff_criteria()
     assert tt.cancel_selloff() == True
 

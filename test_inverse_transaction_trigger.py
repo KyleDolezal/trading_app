@@ -67,6 +67,8 @@ class MockClient(object):
         return True
     def vol_history_diff(self):
         return 0
+    def bid_ask_mean(self, arg):
+        return 0.0
 
 
 class MockIndexClient(object):
@@ -87,6 +89,8 @@ class MockIndexClient(object):
         return True
     def is_down_market(self):
         return True
+    def bid_ask_mean(self, arg):
+        return 0.0
 
 @freeze_time("2012-01-14 12:21:34")
 def test_get_crypto_quote_buy(mocker):
@@ -300,7 +304,6 @@ def test_quick_selloff(mocker):
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
     assert tt.cancel_selloff() == False
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 15]
-    tt.cancel_criteria = {'key': datetime.datetime.now()}
     tt.update_quick_selloff_criteria()
     assert tt.cancel_selloff() == True
 
@@ -408,6 +411,3 @@ def test_get_crypto_quote_buy(mocker):
     tt.history=[12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12]
     tt.broadbased_reference_ratio = {"up": False, "value": 1, "timestamp": datetime.datetime.now()}
     assert tt.get_action(10.016) == 'buy'
-    tt.equity_client.fixed_snapshot = -1
-    tt.test_mode = False
-    assert tt.get_action(10.016) == 'hold'

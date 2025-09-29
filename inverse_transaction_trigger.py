@@ -15,16 +15,14 @@ class InverseTransactionTrigger(TransactionBase):
         now = datetime.datetime.now()
         if (abs(self.equity_client.micro_term_vol_avg_price - self.equity_client.short_term_vol_avg_price) > self.vol_threshold):
             self.cancel_criteria['micro_minus_short'] = now
+        if (self.equity_client.fixed_snapshot > 0):
+            self.cancel_criteria['equity_snap'] = now
         if (self.equity_client.is_up_market()):
             self.cancel_criteria['equity_direction'] = now
         if (self.price_history_increasing()):
             self.cancel_criteria['price_history_direction'] = now
         if (self.size_diff * self.size_selloff_threshold_multiplier) < abs(self.currency_client.size_diff):
             self.cancel_criteria['size'] = now
-        if (abs((self.quick_selloff_criteria - now).total_seconds()) < 1):
-            self.cancel_criteria['quick_selloff_criteria'] = now
-        if self.broadbased_selloff():
-            self.cancel_criteria['broadbased_selloff'] = now
 
     def get_action(self, price=None):
         if price == None:
@@ -42,7 +40,6 @@ class InverseTransactionTrigger(TransactionBase):
                 self.size_floor < abs(self.currency_client.size_diff) and \
                 (self.test_mode or self.equity_client.vol_history_diff() < self.vol_diff_threshold) and \
                 self.currency_client.bootstrapped() and \
-                (self.test_mode or self.equity_client.fixed_snapshot > 0) and \
                 self.price_history_decreasing() and \
                 self.last_trend() and \
                 self.broadbased_reference_ratio_down() and \

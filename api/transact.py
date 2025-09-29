@@ -12,6 +12,7 @@ class TransactClient(ApiBase):
         self.target_symbol = target_symbol
         self.order_status = OrderStatus()
         self.stop_value = float(os.getenv('STOP_VALUE', .2))
+        self.limit_value = float(os.getenv('LIMIT_VALUE', .02))
     
     def _transact(self, json, order_id_to_update=None):
         order = None
@@ -35,63 +36,58 @@ class TransactClient(ApiBase):
     
     def buy(self, quantity, bounds_value, order_id_to_update=None):
         buy_price = round(bounds_value, 2)
-        sell_price = round(buy_price + .01, 2)
+        sell_price = round(buy_price + self.limit_value, 2)
         stop_price = round(sell_price - self.stop_value, 2)
-
-        request_body_json = {
-            "orderStrategyType": "TRIGGER",
+        
+        request_body_json = { "orderStrategyType": "TRIGGER",
+            "orderType": "MARKET",
             "session": "NORMAL",
             "duration": "DAY",
-            "orderType": "MARKET",
             "orderLegCollection": [
                 {
-                    "instruction": "BUY",
-                    "instrument": {
-                        "assetType": "EQUITY",
-                        "symbol": self.target_symbol
-                    },
-                    "quantity": quantity
+                "instruction": "BUY",
+                "quantity": quantity,
+                "instrument": {
+                    "symbol": self.target_symbol,
+                    "assetType": "EQUITY"
+                }
                 }
             ],
             "childOrderStrategies": [
-            {
-                "orderStrategyType": "OCO",
+                {
+                "orderType": "LIMIT",
+                "orderStrategyType": "TRIGGER",
+                "price": sell_price,
+                "session": "NORMAL",
+                "duration": "DAY",
+                "orderLegCollection": [
+                    {
+                    "instruction": "SELL",
+                    "quantity": 1,
+                    "instrument": {
+                        "symbol": self.target_symbol,
+                        "assetType": "EQUITY"
+                    }
+                    }
+                ],
                 "childOrderStrategies": [
-                {
-                    "orderType": "LIMIT",
+                    {
+                    "orderType": "MARKET",
                     "session": "NORMAL",
-                    "price": sell_price,
                     "duration": "DAY",
-                    "orderStrategyType": 'SINGLE',
+                    "orderStrategyType": "SINGLE",
                     "orderLegCollection": [
                         {
-                            "instruction": "SELL",
-                            "quantity": quantity,
-                            "instrument": {
-                                "symbol": self.target_symbol,
-                                "assetType": "EQUITY"
-                            }
+                        "instruction": "SELL",
+                        "quantity": (quantity - 1),
+                        "instrument": {
+                            "symbol": self.target_symbol,
+                            "assetType": "EQUITY"
                         }
-                    ]
-                },
-                {
-                    "orderType": "STOP",
-                    "session": "NORMAL",
-                    "stopPrice": stop_price,
-                    "duration": "DAY",
-                    "orderStrategyType": 'SINGLE',
-                    "orderLegCollection": [
-                        {
-                            "instruction": "SELL",
-                            "quantity": quantity,
-                            "instrument": {
-                                "symbol": self.target_symbol,
-                                "assetType": "EQUITY"
-                            }
                         }
-                    ]
-                }]
-            }]  
+                    ]}
+                ]
+            }]            
         }
 
         return self._transact(request_body_json, order_id_to_update=order_id_to_update)
