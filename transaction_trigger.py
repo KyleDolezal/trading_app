@@ -44,6 +44,7 @@ class TransactionTrigger(TransactionBase):
                 self.broadbased_reference_ratio_up() and \
                 self.last_trend() and \
                 (self.test_mode or self.equity_client.bootstrapped()):
+            self.leveraged_bought_price = self.equity_client.levereaged_price
             return 'buy'
         else:
             return 'hold'

@@ -39,6 +39,7 @@ class TransactionBase:
         self.quick_selloff_threshold = float(os.getenv('QUICK_SELLOFF_THRESHOLD', .1))
         self.ratio_buffer = float(os.getenv('RATIO_BUFFER', .00035))
         self.heavy_ratio_buffer = float(os.getenv('HEAVY_RATIO_BUFFER', .00035))
+        self.leveraged_bought_price = 0
         
 
         time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)

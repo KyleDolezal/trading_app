@@ -53,6 +53,7 @@ class MockClient(object):
         self.short_term_vol_avg_price = 100
         self.micro_term_vol_avg_price = 100
         self.broadbased_snapshot = 0
+        self.levereaged_price = 0
     def bootstrapped(self):
         return True
     def broadbased_trending(self):
@@ -85,6 +86,7 @@ class MockIndexClient(object):
         self.short_term_avg_price = 100
         self.micro_term_avg_price = 50
         self.short_term_history = [100, 100, 9]
+        self.levereaged_price = 0
     def bootstrapped(self):
         return True
     def is_down_market(self):
@@ -117,6 +119,7 @@ def test_get_crypto_quote_buy(mocker):
     tt.history=[12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12]
     tt.broadbased_reference_ratio = {"up": False, "value": 1, "timestamp": datetime.datetime.now()}
     assert tt.get_action(10.016) == 'buy'
+    assert tt.leveraged_bought_price == 0
 
 @freeze_time("2012-01-14 12:21:34")
 def test_vol_diff(mocker):
@@ -168,6 +171,7 @@ def test_price_history_decreasing(mocker):
     tt.currency_client = MockClient()
     tt.currency_client.size_diff = .002
     tt.currency_client.short_size_diff = .002
+    tt.equity_client = MockClient()
     tt.index_client = MockIndexClient()
     tt.history=[12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12]
     tt.price_history_decreasing = lambda : False

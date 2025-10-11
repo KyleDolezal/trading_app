@@ -26,6 +26,8 @@ class EquityClient:
         self.target_symbol = os.getenv('TARGET_SYMBOL')
         self.inverse_target_symbol = os.getenv('INVERSE_TARGET_SYMBOL')
         self.equity_ticker = os.getenv('EQUITY_TICKER', 'SCHB')
+        self.leveraged_ticker = os.getenv('LEVERAGED_TICKER', 'SCHB')
+        self.levereaged_price = 0
         self.logger = logger
 
         self.broadbased_snapshot = 0
@@ -77,7 +79,7 @@ class EquityClient:
             feed=Feed.RealTime,
             market=Market.Stocks
 	    )
-        self.streaming_client.subscribe("Q.{},Q.{},Q.{},A.{},A.{}".format(self.target_symbol, self.inverse_target_symbol, self.reference_ticker, self.volatility_ticker, self.broadbased_ticker))
+        self.streaming_client.subscribe("Q.{},Q.{},Q.{},A.{},A.{},A.{}".format(self.target_symbol, self.inverse_target_symbol, self.reference_ticker, self.volatility_ticker, self.broadbased_ticker, self.leveraged_ticker))
 
         self.threading_update = threading.Thread(target=self.updates)
         self.threading_update.start()
@@ -168,6 +170,8 @@ class EquityClient:
             elif m.symbol == self.reference_ticker:
                 self.reference_price = m.ask_price
                 self.update_reference_vol_history(m.ask_size)
+            elif m.symbol == self.leveraged_ticker:
+                self.levereaged_price = m.low
             elif m.symbol == self.volatility_ticker:
                 self.volatility_price = m.low
             elif m.symbol == self.broadbased_ticker:

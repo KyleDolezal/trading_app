@@ -35,6 +35,7 @@ class MockIndexClient(object):
         self.short_term_history = [100, 100, 100]
         self.broadbased_snapshot = 0
         self.broadbased_up_val = True
+        self.levereaged_price = 0
     def bootstrapped(self):
         return True
     def is_up_market(self):
@@ -62,6 +63,7 @@ class MockClient(object):
         self.micro_term_vol_avg_price = 100
         self.broadbased_snapshot = 0
         self.broadbased_up_val = True
+        self.levereaged_price = 0
 
     def bootstrapped(self):
         return True
@@ -159,6 +161,7 @@ def test_get_crypto_quote_buy(mocker):
     tt.cached_checks_limit = 100
     tt.is_up_market = True
     tt.index_client = MockIndexClient()
+    tt.equity_client = MockClient()
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
     tt.broadbased_reference_ratio = {"up": True, "value": 1, "timestamp": datetime.datetime.now()}
     tt.get_action(11)
@@ -181,6 +184,7 @@ def test_size_floor(mocker):
     tt.size_floor = .001
     tt.size_diff = .003
     tt.currency_client = MockClient()
+    tt.equity_client = MockClient()
     tt.currency_client.size_diff = .004
     tt.cached_checks_limit = 100
     tt.is_up_market = True
@@ -211,6 +215,7 @@ def test_price_history_increasing(mocker):
     tt.size_floor = .001
     tt.size_diff = .003
     tt.currency_client = MockClient()
+    tt.equity_client = MockClient()
     tt.currency_client.size_diff = .002
     tt.cached_checks_limit = 100
     tt.is_up_market = True
@@ -283,6 +288,7 @@ def test_last_trend(mocker):
     tt.size_diff = .003
     tt.currency_client = MockClient()
     tt.currency_client.size_diff = .002
+    tt.equity_client = MockClient()
     tt.cached_checks_limit = 100
     tt.is_up_market = True
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
@@ -383,6 +389,7 @@ def test_broadbased(mocker):
     tt.size_floor = .001
     tt.size_diff = .003
     tt.currency_client = MockClient()
+    tt.equity_client = MockClient()
     tt.currency_client.size_diff = .002
     tt.cached_checks_limit = 100
     tt.is_up_market = True
