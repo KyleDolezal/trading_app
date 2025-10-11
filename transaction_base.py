@@ -40,6 +40,7 @@ class TransactionBase:
         self.ratio_buffer = float(os.getenv('RATIO_BUFFER', .00035))
         self.heavy_ratio_buffer = float(os.getenv('HEAVY_RATIO_BUFFER', .00035))
         self.leveraged_bought_price = 0
+        self.source_bought_price = 0
         
 
         time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)
@@ -96,6 +97,9 @@ class TransactionBase:
             if self.test_mode:
                 return
             
+    def update_prices(self):
+        self.leveraged_bought_price = self.equity_client.levereaged_price
+        self.source_bought_price = self.currency_client.price
 
     def update_cancel_sell_attributes(self):
         while True:

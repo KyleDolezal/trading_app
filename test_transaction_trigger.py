@@ -36,6 +36,7 @@ class MockIndexClient(object):
         self.broadbased_snapshot = 0
         self.broadbased_up_val = True
         self.levereaged_price = 0
+        self.price = 0
     def bootstrapped(self):
         return True
     def is_up_market(self):
@@ -64,6 +65,7 @@ class MockClient(object):
         self.broadbased_snapshot = 0
         self.broadbased_up_val = True
         self.levereaged_price = 0
+        self.price = 0
 
     def bootstrapped(self):
         return True

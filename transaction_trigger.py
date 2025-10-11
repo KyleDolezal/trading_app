@@ -4,7 +4,6 @@ from api.currency_quote import CurrencyClient
 from transaction_base import TransactionBase
 import datetime
 import statistics
-import statistics
 
 class TransactionTrigger(TransactionBase):
     def __init__(self, test_mode=False, history=[], logger = logger, currency_client = None,  target_symbol = None, equity_client = None):
@@ -44,7 +43,7 @@ class TransactionTrigger(TransactionBase):
                 self.broadbased_reference_ratio_up() and \
                 self.last_trend() and \
                 (self.test_mode or self.equity_client.bootstrapped()):
-            self.leveraged_bought_price = self.equity_client.levereaged_price
+            self.update_prices()
             return 'buy'
         else:
             return 'hold'
