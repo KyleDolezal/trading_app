@@ -11,7 +11,6 @@ class TransactionBase:
     def __init__(self, test_mode=False, history=[], logger = logger, currency_client=None, target_symbol=None, equity_client=EquityClient(test_mode=True)):
         self.equity_client = equity_client
         self.test_mode = test_mode
-        self.equity_bought_price = 0
         self.target_symbol= target_symbol
         self.history_length = int(os.getenv('HISTORY_LENGTH'))
         self.change_threshold = float(os.getenv('CHANGE_THRESHOLD'))
@@ -112,9 +111,6 @@ class TransactionBase:
     def cancel_selloff(self):
         now = datetime.datetime.now()
         if self.broadbased_selloff() or (abs((self.quick_selloff_criteria - now).total_seconds()) < 5):
-            return True
-        
-        if self.equity_client.bid_ask_mean(self.target_symbol) > self.equity_bought_price:
             return True
         
         for key in self.cancel_criteria.keys():
