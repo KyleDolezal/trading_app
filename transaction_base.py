@@ -39,6 +39,8 @@ class TransactionBase:
         self.size_selloff_threshold_multiplier = float(os.getenv('SIZE_SELLOFF_THRESHOLD_MULTIPLIER', 4))
         self.quick_selloff_threshold = float(os.getenv('QUICK_SELLOFF_THRESHOLD', .1))
         self.ratio_buffer = float(os.getenv('RATIO_BUFFER', .00035))
+        self.heavy_ratio_buffer = float(os.getenv('HEAVY_RATIO_BUFFER', .00035))
+        
 
         time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)
         self.cancel_criteria = {
@@ -49,6 +51,11 @@ class TransactionBase:
             'price_history_direction':  time_731am
         }
         self.broadbased_reference_ratio = {
+            "value": .5,
+            "timestamp": time_731am,
+            "up": False 
+        }
+        self.heavy_broadbased_reference_ratio = {
             "value": .5,
             "timestamp": time_731am,
             "up": False 
@@ -80,6 +87,12 @@ class TransactionBase:
                             "up": current_ratio > self.broadbased_reference_ratio['value'],
                             "timestamp": now
                         }
+                    if ((self.heavy_broadbased_reference_ratio['value'] + self.heavy_ratio_buffer) < current_ratio) or  ((self.heavy_broadbased_reference_ratio['value'] - self.heavy_ratio_buffer) > current_ratio) :
+                        self.heavy_broadbased_reference_ratio = {
+                            "value": current_ratio,
+                            "up": current_ratio > self.heavy_broadbased_reference_ratio['value'],
+                            "timestamp": now
+                        }
             if self.test_mode:
                 return
             
@@ -109,6 +122,18 @@ class TransactionBase:
                 return False
         return True
     
+    def heavy_broadbased_reference_ratio_up(self):
+        now = datetime.datetime.now()
+        if (abs((self.heavy_broadbased_reference_ratio['timestamp'] - now).total_seconds()) > 2):
+            return False
+        return self.heavy_broadbased_reference_ratio['up']
+
+    def heavy_broadbased_reference_ratio_down(self):
+        now = datetime.datetime.now()
+        if (abs((self.heavy_broadbased_reference_ratio['timestamp'] - now).total_seconds()) > 2):
+            return False
+        return not self.heavy_broadbased_reference_ratio['up']
+
     def broadbased_reference_ratio_up(self):
         now = datetime.datetime.now()
         if (abs((self.broadbased_reference_ratio['timestamp'] - now).total_seconds()) > 2):

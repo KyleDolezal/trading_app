@@ -406,6 +406,8 @@ def test_broadbased_ratio_update(mocker):
     os.environ["CURRENCY_TICKER"] = '123'
     os.environ["CURRENCY_API_KEY"] = 'key'
     os.environ["TARGET_SYMBOL"] = 'SCHB'
+    os.environ["HEAVY_RATIO_BUFFER"] = '100.0'
+
     
     tt = TransactionTrigger(history=[0], test_mode=True)
     tt.equity_client = MockClient()
@@ -418,7 +420,11 @@ def test_broadbased_ratio_update(mocker):
     tt.equity_client.broadbased_trending = lambda: True
     tt.equity_client.reference_trending = lambda: True
     tt.equity_client.broadbased_average = 100
-    tt.equity_client.short_term_avg_price = 1
+    tt.equity_client.short_term_avg_price = 99
     tt.equity_client.ratio_buffer = 0
     tt.update_broadbased_reference_ratio()  
     assert tt.broadbased_reference_ratio_up() == True
+    assert tt.heavy_broadbased_reference_ratio_up() == False
+    tt.equity_client.broadbased_average = 10000000
+    tt.update_broadbased_reference_ratio()  
+    assert tt.heavy_broadbased_reference_ratio_up() == True

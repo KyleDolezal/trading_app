@@ -38,6 +38,7 @@ def test_buy(mocker):
     mocker.patch('transact.TransactClient.__init__', return_value=None)
     mocker.patch('transact.time.sleep')
     transact_client = TransactClient()
+    transact_client.limit_value = .1
     transact_client.client = MockClient()
     transact_client.stop_value = -.125
     transact_client.target_symbol = "SCHB"
@@ -49,6 +50,7 @@ def test_buy_with_update_config(mocker):
     mocker.patch('transact.TransactClient.__init__', return_value=None)
     mocker.patch('transact.time.sleep')
     transact_client = TransactClient()
+    transact_client.limit_value = .1
     transact_client.client = MockClient()
     transact_client.stop_value = -.125
     transact_client.target_symbol = "SCHB"
