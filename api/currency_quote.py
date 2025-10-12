@@ -15,9 +15,11 @@ class CurrencyClient:
     def __init__(self, logger=logger):
         self.api_key = os.getenv('CURRENCY_API_KEY', 'api_key')
         self.currency_ticker = os.getenv('CURRENCY_TICKER')
+        self.alt_ticker = os.getenv('ALT_TICKER')
         if self.api_key is None:
             raise ValueError("api key must be present")
         self.price = 0
+        self.alt_price_history = []
 
         self.micro_term_avg_price = 0
 
@@ -51,7 +53,7 @@ class CurrencyClient:
             feed=Feed.RealTime,
         	market=Market.Forex
 	    )
-        self.streaming_client.subscribe("CAS.USD/{}".format(self.currency_ticker))
+        self.streaming_client.subscribe("CAS.USD/{},CAS.USD/{}".format(self.currency_ticker, self.alt_ticker))
 
         self.threading_update = threading.Thread(target=self.updates)
         self.threading_update.start()
@@ -128,13 +130,16 @@ class CurrencyClient:
 
     def update_price(self, msgs: List[WebSocketMessage]):
         for m in msgs:
-            price = m.close
-            self.update_size(m.volume)
-            self.update_bid_spread(m.low, m.high)
-            self.update_short_term_history(m.low)
-            self.update_micro_history_avg()
+            if m.symbol == self.currency_ticker:
+                price = m.close
+                self.update_size(m.volume)
+                self.update_bid_spread(m.low, m.high)
+                self.update_short_term_history(m.low)
+                self.update_micro_history_avg()
 
-            self.price = price
+                self.price = price
+            if m.symbol == self.alt_ticker:
+                self.update_alt_history(m.low)
 
     def update_micro_history_avg(self):
         micro_len = int(round(self.short_term_history_len / 2, 0))
@@ -148,6 +153,21 @@ class CurrencyClient:
             self.short_term_history = self.short_term_history[1:]
         self.short_term_avg_price = statistics.mean(self.short_term_history)
 
+    def update_alt_history(self, price):
+        self.alt_price_history.append(price)
+        if len(self.alt_price_history) > self.short_term_history_len:
+            self.alt_price_history = self.alt_price_history[1:]
+    
+    def alt_history_up(self):
+        if len(self.alt_price_history) < 3:
+            return False
+        return self.alt_price_history[-1] > statistics.mean(self.alt_price_history)
+        
+    def alt_history_dpwn(self):
+        if len(self.alt_price_history) < 3:
+            return False
+        return self.alt_price_history[-1] < statistics.mean(self.alt_price_history)
+    
     def update_bid_spread(self, bid, ask):
         self.bid_spread = ask - bid
 
