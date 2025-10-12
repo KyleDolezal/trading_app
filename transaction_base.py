@@ -45,11 +45,13 @@ class TransactionBase:
 
         time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)
         self.cancel_criteria = {
-            'micro_minus_short': time_731am,
             'equity_snap': time_731am,
             'size': time_731am,
             'equity_direction': time_731am,
-            'price_history_direction':  time_731am
+            'price_history_direction':  time_731am,
+            'ratio_improved':  time_731am,
+            'ratio_worsened':  time_731am,
+            'leveraged':  time_731am
         }
         self.broadbased_reference_ratio = {
             "value": .5,
@@ -98,8 +100,10 @@ class TransactionBase:
                 return
             
     def update_prices(self):
+        time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)
         self.leveraged_bought_price = self.equity_client.levereaged_price
         self.source_bought_price = self.currency_client.price
+        self.broadbased_reference_ratio['timestamp'] = time_731am
 
     def update_cancel_sell_attributes(self):
         while True:
@@ -115,13 +119,12 @@ class TransactionBase:
         
     def cancel_selloff(self):
         now = datetime.datetime.now()
-        if self.broadbased_selloff() or (abs((self.quick_selloff_criteria - now).total_seconds()) < 5):
-            return True
-        
+
         for key in self.cancel_criteria.keys():
-            if (abs((self.cancel_criteria[key] - now).total_seconds()) > 15):
-                return False
-        return True
+            if (abs((self.cancel_criteria[key] - now).total_seconds()) > 2):
+                logger.info("Selling off with {}".format(key))
+                return True
+        return False
     
     def heavy_broadbased_reference_ratio_up(self):
         now = datetime.datetime.now()

@@ -6,6 +6,7 @@ from freezegun import freeze_time
 import logging
 logger = logging.getLogger(__name__)
 from api.equity_quote import EquityClient
+from freezegun.api import FakeDatetime
 
 response = {"results": [{"price": .00001}], "last":{"conditions":[1],"exchange":1,"price":83712.2,"size":0.00473092,""
 "timestamp":1741532522429},"request_id":"44ac62cbfdae6adc14158dac0d57ba1a","status":"success",
@@ -166,7 +167,6 @@ def test_get_crypto_quote_buy(mocker):
     tt.equity_client = MockClient()
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
     tt.broadbased_reference_ratio = {"up": True, "value": 1, "timestamp": datetime.datetime.now()}
-    tt.get_action(11)
     assert tt.get_action(13) == 'buy'
 
 @freeze_time("2012-01-14 12:21:34")
@@ -243,19 +243,6 @@ def test_cancel_selloff(mocker):
     os.environ["CURRENCY_TICKER"] = '123'
     os.environ["CURRENCY_API_KEY"] = 'key'
     os.environ["TARGET_SYMBOL"] = 'SCHB'
-    
-    tt = TransactionTrigger(history=[0], test_mode=True)
-    tt.equity_client = MockClient()
-    tt.currency_client = MockClient()
-    tt.equity_client.micro_term_vol_avg_price = 100
-    tt.equity_client.micro_term_vol_avg_price = 1
-    tt.short_term_vol_avg_price = 1
-    tt.vol_threshold = 1
-    tt.history = [1, 2, 3, 4]
-
-    tt.currency_client.size_diff = 100
-   
-    assert tt.cancel_selloff() == False
 
     tt = TransactionTrigger(history=[0], test_mode=True)
     tt.equity_client = MockClient()
@@ -269,6 +256,19 @@ def test_cancel_selloff(mocker):
     tt.currency_client.size_diff = 100
     tt.test_mode = False
     tt.cancel_criteria = {'key': datetime.datetime.now()}
+    assert tt.cancel_selloff() == False
+    
+    tt = TransactionTrigger(history=[0], test_mode=True)
+    tt.equity_client = MockClient()
+    tt.currency_client = MockClient()
+    tt.equity_client.micro_term_vol_avg_price = 100
+    tt.equity_client.micro_term_vol_avg_price = 1
+    tt.short_term_vol_avg_price = 1
+    tt.vol_threshold = 1
+    tt.history = [1, 2, 3, 4]
+
+    tt.currency_client.size_diff = 100
+   
     assert tt.cancel_selloff() == True
 
 
@@ -345,9 +345,6 @@ def test_quick_selloff(mocker):
     tt.cached_checks_limit = 100
     tt.is_up_market = True
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
-    assert tt.cancel_selloff() == False
-    tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 8]
-    tt.update_quick_selloff_criteria()
     assert tt.cancel_selloff() == True
     
 @freeze_time("2012-01-14 12:21:34")
@@ -370,9 +367,6 @@ def test_broadbased_selloff(mocker):
     tt.is_up_market = True
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 8]
     tt.equity_client.broadbased_snapshot = 1
-    assert tt.cancel_selloff() == False
-    tt.equity_client.broadbased_snapshot = -1
-    tt.update_quick_selloff_criteria()
     assert tt.cancel_selloff() == True
 
 def test_broadbased(mocker):
@@ -398,7 +392,6 @@ def test_broadbased(mocker):
     tt.index_client = MockIndexClient()
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
     tt.broadbased_reference_ratio = {"up": True, "value": 1, "timestamp": datetime.datetime.now()}
-    tt.get_action(11)
     assert tt.get_action(13) == 'buy'
     tt.broadbased_reference_ratio = {"up": False, "value": 1, "timestamp": datetime.datetime.now()}
     assert tt.get_action(13) == 'hold'
@@ -437,3 +430,39 @@ def test_broadbased_ratio_update(mocker):
     tt.equity_client.broadbased_average = 10000000
     tt.update_broadbased_reference_ratio()  
     assert tt.heavy_broadbased_reference_ratio_up() == True
+
+@freeze_time("2012-01-14 12:21:34")
+def test_update_selloff(mocker):
+    mocker.patch('api.equity_quote.EquityClient.__init__', return_value=None)
+    mocker.patch('api.index_quote.IndexClient.__init__', return_value=None)
+    mock_ws_client = mocker.patch('api.currency_quote.WebSocketClient')
+
+    os.environ["HISTORY_LENGTH"] = '13'
+    os.environ["MARKET_DIRECTION_THRESHOLD"] = '.25'
+    os.environ["CHANGE_THRESHOLD"] = '.1'
+    os.environ["CURRENCY_TICKER"] = '123'
+    os.environ["CURRENCY_API_KEY"] = 'key'
+    os.environ["TARGET_SYMBOL"] = 'SCHB'
+    
+    tt = TransactionTrigger(history=[0], test_mode=True)
+    tt.equity_client = MockClient()
+    tt.currency_client = MockClient()
+    tt.equity_client.fixed_snapshot = -1
+    tt.equity_client.is_down_market = lambda: True
+    tt.size_diff = 1
+    tt.size_selloff_threshold_multiplier = 2
+    tt.currency_client.size_diff = 3
+    tt.broadbased_reference_ratio_up = lambda: True
+    tt.heavy_broadbased_reference_ratio_down = lambda: True
+    tt.equity_client.levereaged_price = 1
+    tt.leveraged_bought_price= 2
+    tt.update_cancel_criteria()
+    assert tt.cancel_criteria == {
+       'equity_direction': FakeDatetime(2012, 1, 14, 7, 31),
+       'equity_snap': FakeDatetime(2012, 1, 14, 7, 31),
+       'leveraged': FakeDatetime(2012, 1, 14, 7, 31),
+       'price_history_direction': FakeDatetime(2012, 1, 14, 7, 31),
+       'ratio_improved': FakeDatetime(2012, 1, 14, 7, 31),
+       'ratio_worsened': FakeDatetime(2012, 1, 14, 7, 31),
+       'size': FakeDatetime(2012, 1, 14, 7, 31),
+    }

@@ -13,16 +13,21 @@ class InverseTransactionTrigger(TransactionBase):
         if self.test_mode:
             return
         now = datetime.datetime.now()
-        if (abs(self.equity_client.micro_term_vol_avg_price - self.equity_client.short_term_vol_avg_price) > self.vol_threshold):
-            self.cancel_criteria['micro_minus_short'] = now
         if (self.equity_client.fixed_snapshot > 0):
             self.cancel_criteria['equity_snap'] = now
         if (self.equity_client.is_up_market()):
             self.cancel_criteria['equity_direction'] = now
-        if (self.price_history_increasing()):
+        if (self.price_history_decreasing() and (self.size_floor * self.size_selloff_threshold_multiplier) < abs(self.currency_client.size_diff)):
             self.cancel_criteria['price_history_direction'] = now
         if (self.size_diff * self.size_selloff_threshold_multiplier) < abs(self.currency_client.size_diff):
             self.cancel_criteria['size'] = now
+        if self.broadbased_reference_ratio_down():
+            self.cancel_criteria['ratio_improved'] = now
+        if self.heavy_broadbased_reference_ratio_up():
+            self.cancel_criteria['ratio_worsened'] = now
+        if self.equity_client.levereaged_price > self.leveraged_bought_price:
+            self.cancel_criteria['leveraged'] = now
+
 
     def get_action(self, price=None):
         if price == None:

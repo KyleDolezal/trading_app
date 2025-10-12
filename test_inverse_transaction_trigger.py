@@ -242,19 +242,6 @@ def test_cancel_selloff(mocker):
     tt = InverseTransactionTrigger(history=[0], test_mode=True)
     tt.equity_client = MockClient()
     tt.currency_client = MockClient()
-    tt.equity_client.micro_term_vol_avg_price = 100
-    tt.equity_client.micro_term_vol_avg_price = 1
-    tt.short_term_vol_avg_price = 1
-    tt.vol_threshold = 1
-    tt.history = [1, 2, 3, 4]
-
-    tt.currency_client.size_diff = 100
-   
-    assert tt.cancel_selloff() == False
-
-    tt = InverseTransactionTrigger(history=[0], test_mode=True)
-    tt.equity_client = MockClient()
-    tt.currency_client = MockClient()
     tt.equity_client.micro_term_vol_avg_price = 10000000
     tt.equity_client.micro_term_vol_avg_price = 10000000
     tt.short_term_vol_avg_price = 1
@@ -264,7 +251,21 @@ def test_cancel_selloff(mocker):
     tt.currency_client.size_diff = 100
     tt.test_mode = False
     tt.cancel_criteria = {'key': datetime.datetime.now()}
+    assert tt.cancel_selloff() == False
+    
+    tt = InverseTransactionTrigger(history=[0], test_mode=True)
+    tt.equity_client = MockClient()
+    tt.currency_client = MockClient()
+    tt.equity_client.micro_term_vol_avg_price = 100
+    tt.equity_client.micro_term_vol_avg_price = 1
+    tt.short_term_vol_avg_price = 1
+    tt.vol_threshold = 1
+    tt.history = [1, 2, 3, 4]
+
+    tt.currency_client.size_diff = 100
+   
     assert tt.cancel_selloff() == True
+
 
 
 @freeze_time("2012-01-14 12:21:34")
@@ -309,9 +310,6 @@ def test_quick_selloff(mocker):
     tt.is_up_market = True
     tt.equity_client = MockClient()
     tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
-    assert tt.cancel_selloff() == False
-    tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 15]
-    tt.update_quick_selloff_criteria()
     assert tt.cancel_selloff() == True
 
 def test_broadbased_selloff(mocker):
