@@ -40,6 +40,8 @@ class MockIndexClient(object):
         self.price = 0
     def bootstrapped(self):
         return True
+    def alt_history_dpwn(self):
+        return True
     def is_up_market(self):
         return True
     def broadbased_up(self):
@@ -69,6 +71,8 @@ class MockClient(object):
         self.price = 0
 
     def bootstrapped(self):
+        return True
+    def alt_history_down(self):
         return True
     def get_fixed_snapshot(self):
         return -10
@@ -132,7 +136,6 @@ def test_is_up_market(mocker):
     tt = TransactionTrigger(history=[0], test_mode=True)
     tt.currency_client = MockClient()
     tt.cached_checks_limit = 100
-    tt.currency_client = MockClient()
     tt.is_down_market = False
     tt.market_direction_threshold = -1
     tt.target_symbol = 'SCHB'

@@ -46,6 +46,7 @@ class TransactionTrigger(TransactionBase):
                 (self.test_mode or self.equity_client.vol_history_diff() < self.vol_diff_threshold) and \
                 self.broadbased_reference_ratio_up() and \
                 self.last_trend() and \
+                self.currency_client.alt_history_down() and \
                 (self.test_mode or self.equity_client.bootstrapped()):
             self.update_prices()
             return 'buy'
