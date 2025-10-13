@@ -466,6 +466,7 @@ def test_update_selloff(mocker):
        'leveraged': FakeDatetime(2012, 1, 14, 7, 31),
        'price_history_direction': FakeDatetime(2012, 1, 14, 7, 31),
        'ratio_improved': FakeDatetime(2012, 1, 14, 7, 31),
+       'micro_minus_short': FakeDatetime(2012, 1, 14, 7, 31),
        'ratio_worsened': FakeDatetime(2012, 1, 14, 7, 31),
        'size': FakeDatetime(2012, 1, 14, 7, 31),
     }
