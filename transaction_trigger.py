@@ -37,13 +37,11 @@ class TransactionTrigger(TransactionBase):
         if (datetime.datetime.now() < self.today831am) and not self.test_mode:
             return 'hold'
         if (datetime.datetime.now() < self.today245pm or self.test_mode) and \
-                self._is_up_market() and \
                 self.size_diff > self.currency_client.size_diff and \
                 self.size_floor < self.currency_client.size_diff and \
                 self.currency_client.bootstrapped() and \
                 self.price_history_increasing() and \
                 (self.test_mode or self.equity_client.vol_history_diff() < self.vol_diff_threshold) and \
-                (self.test_mode or self.equity_client.fixed_snapshot < 0) and \
                 self.broadbased_reference_ratio_up() and \
                 self.last_trend() and \
                 (self.test_mode or self.equity_client.bootstrapped()):

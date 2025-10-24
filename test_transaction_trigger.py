@@ -135,7 +135,7 @@ def test_is_up_market(mocker):
 
 
 @freeze_time("2012-01-14 12:21:34")
-def test_get_crypto_quote_buy(mocker):
+def test_get_fx_quote_buy(mocker):
     mocker.patch('api.equity_quote.EquityClient.__init__', return_value=None)
     mocker.patch('api.index_quote.IndexClient.__init__', return_value=None)
     mock_ws_client = mocker.patch('api.currency_quote.WebSocketClient')

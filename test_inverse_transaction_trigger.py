@@ -89,7 +89,7 @@ class MockIndexClient(object):
         return True
 
 @freeze_time("2012-01-14 12:21:34")
-def test_get_crypto_quote_buy(mocker):
+def test_get_fx_quote_buy(mocker):
     mocker.patch('api.equity_quote.EquityClient.__init__', return_value=None)
     mocker.patch('api.equity_quote.EquityClient.get_snapshot', return_value=.1)
     mocker.patch('api.index_quote.IndexClient.__init__', return_value=None)
@@ -384,7 +384,7 @@ def test_broadbased_ratio_update(mocker):
     assert tt.broadbased_reference_ratio_down() == True
 
 @freeze_time("2012-01-14 12:21:34")
-def test_get_crypto_quote_buy(mocker):
+def test_get_fx_quote_buy(mocker):
     mocker.patch('api.equity_quote.EquityClient.__init__', return_value=None)
     mocker.patch('api.equity_quote.EquityClient.get_snapshot', return_value=.1)
     mocker.patch('api.index_quote.IndexClient.__init__', return_value=None)
@@ -408,6 +408,3 @@ def test_get_crypto_quote_buy(mocker):
     tt.history=[12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12]
     tt.broadbased_reference_ratio = {"up": False, "value": 1, "timestamp": datetime.datetime.now()}
     assert tt.get_action(10.016) == 'buy'
-    tt.equity_client.fixed_snapshot = -1
-    tt.test_mode = False
-    assert tt.get_action(10.016) == 'hold'

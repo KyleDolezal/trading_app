@@ -29,7 +29,7 @@ class TransactionBase:
         self.limit_value = float(os.getenv('LIMIT_VALUE', 500))
         self.sales = []
         self.today831am = datetime.datetime.now().replace(hour=8, minute=31, second=0, microsecond=0)
-        self.today245pm = datetime.datetime.now().replace(hour=14, minute=45, second=0, microsecond=0)
+        self.today245pm = datetime.datetime.now().replace(hour=14, minute=59, second=0, microsecond=0)
         self.ema_diff = 0
         self.velocity_threshold = float(os.getenv('VELOCITY_THRESHOLD', 500))
         self.ema_diff_limit = float(os.getenv('EMA_DIFF_LIMIT', 2))
@@ -170,10 +170,4 @@ class TransactionBase:
         logger.info("Longterm value: {}".format(self.currency_client.longterm))
         logger.info("Bid spread: {}".format(self.currency_client.bid_spread))
         logger.info("Size diff: {}".format(self.currency_client.size_diff))
-        logger.info("Short diff: {}".format(self.currency_client.short_size_diff))
-        logger.info("Velocity: {}".format(self.velocity()))
-        logger.info("Price history increasing: {}".format(self.price_history_increasing()))
-        logger.info("Price history decreasing: {}".format(self.price_history_decreasing()))
-        logger.info("Ceiling: {}".format((self.currency_client.high - self.limit_value)))
-        logger.info("Floor: {}".format((self.currency_client.low + self.limit_value)))
         logger.info("---------------------")
