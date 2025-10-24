@@ -18,12 +18,8 @@ class TransactionTrigger(TransactionBase):
             self.cancel_criteria['micro_minus_short'] = now
         if (self.equity_client.is_down_market()):
             self.cancel_criteria['equity_direction'] = now
-        if (self.price_history_decreasing()):
-            self.cancel_criteria['price_history_direction'] = now
         if (self.size_diff * self.size_selloff_threshold_multiplier) < abs(self.currency_client.size_diff):
             self.cancel_criteria['size'] = now
-        if (abs((self.quick_selloff_criteria - now).total_seconds()) < 1):
-            self.cancel_criteria['quick_selloff_criteria'] = now
         if self.broadbased_selloff():
             self.cancel_criteria['broadbased_selloff'] = now
         
