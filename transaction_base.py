@@ -100,6 +100,9 @@ class TransactionBase:
         logger.info("Checking cancel selloff criteria")
         logger.info(self.cancel_criteria)
 
+        if self.broadbased_selloff():
+            return True
+
         for key in self.cancel_criteria.keys():
             if (abs((self.cancel_criteria[key] - now).total_seconds()) > 15):
                 return False
@@ -160,6 +163,7 @@ class TransactionBase:
     def _diagnostic(self):
         logger.info("Buy action ----------------")
         logger.info("Expected price: {}".format(self.equity_client.bid_ask_mean(self.target_symbol)))
+        logger.info("Equity prices: target bid {} target ask {} inverse bid {} inverse ask {}".format(self.equity_client.price, self.equity_client.ask_price, self.equity_client.inverse_price, self.equity_client.inverse_ask_price))
         logger.info("Size diff: {}".format(self.currency_client.size_diff))
         logger.info("Time since snapshot: {}".format(self._time_since_snapshot()))
         logger.info("Snapshot value: {}".format(self.currency_client.snapshot))
