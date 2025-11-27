@@ -77,7 +77,7 @@ class EquityClient:
             feed=Feed.RealTime,
             market=Market.Stocks
 	    )
-        self.streaming_client.subscribe("Q.{},Q.{},Q.{},A.{},A.{}".format(self.target_symbol, self.inverse_target_symbol, self.reference_ticker, self.volatility_ticker, self.broadbased_ticker))
+        self.streaming_client.subscribe("Q.{},Q.{},A.{},A.{},A.{}".format(self.target_symbol, self.inverse_target_symbol, self.reference_ticker, self.volatility_ticker, self.broadbased_ticker))
 
         self.threading_update = threading.Thread(target=self.updates)
         self.threading_update.start()
@@ -166,8 +166,8 @@ class EquityClient:
                 self.inverse_price = m.bid_price
                 self.inverse_ask_price = m.ask_price
             elif m.symbol == self.reference_ticker:
-                self.reference_price = m.ask_price
-                self.update_reference_vol_history(m.ask_size)
+                self.reference_price = m.low
+                self.update_reference_vol_history(m.average_size)
             elif m.symbol == self.volatility_ticker:
                 self.volatility_price = m.low
             elif m.symbol == self.broadbased_ticker:
