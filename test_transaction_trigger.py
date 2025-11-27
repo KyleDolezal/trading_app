@@ -220,46 +220,6 @@ def test_price_history_increasing(mocker):
     tt.broadbased_reference_ratio = {"up": True, "value": 1, "timestamp": datetime.datetime.now()}
     assert tt.get_action(13) == 'buy'
 
-@freeze_time("2012-01-14 12:21:34")
-def test_cancel_selloff(mocker):
-    mocker.patch('api.equity_quote.EquityClient.__init__', return_value=None)
-    mocker.patch('api.index_quote.IndexClient.__init__', return_value=None)
-    mocker.patch('api.currency_quote.WebSocketClient')
-
-    os.environ["HISTORY_LENGTH"] = '13'
-    os.environ["MARKET_DIRECTION_THRESHOLD"] = '.25'
-    os.environ["CHANGE_THRESHOLD"] = '.1'
-    os.environ["CURRENCY_TICKER"] = '123'
-    os.environ["CURRENCY_API_KEY"] = 'key'
-    os.environ["TARGET_SYMBOL"] = 'SCHB'
-    
-    tt = TransactionTrigger(history=[0], test_mode=True)
-    tt.equity_client = MockClient()
-    tt.currency_client = MockClient()
-    tt.equity_client.micro_term_vol_avg_price = 100
-    tt.equity_client.micro_term_vol_avg_price = 1
-    tt.short_term_vol_avg_price = 1
-    tt.vol_threshold = 1
-    tt.history = [1, 2, 3, 4]
-
-    tt.currency_client.size_diff = 100
-   
-    assert tt.cancel_selloff() == False
-
-    tt = TransactionTrigger(history=[0], test_mode=True)
-    tt.equity_client = MockClient()
-    tt.currency_client = MockClient()
-    tt.equity_client.micro_term_vol_avg_price = 100
-    tt.equity_client.micro_term_vol_avg_price = 1
-    tt.short_term_vol_avg_price = 1
-    tt.vol_threshold = 1
-    tt.history = [5, 4, 3, 2]
-    tt.currency_client.short_term_history=[2100]
-    tt.currency_client.size_diff = 100
-    tt.test_mode = False
-    tt.cancel_criteria = {'key': datetime.datetime.now()}
-    assert tt.cancel_selloff() == True
-
 
 @freeze_time("2012-01-14 12:21:34")
 def test_last_trend(mocker):
@@ -314,57 +274,7 @@ def test_last_trend_by_percent(mocker):
     assert tt.last_trend_by_percent() == False
 
 
-@freeze_time("2012-01-14 12:21:34")
-def test_quick_selloff(mocker):
-    mocker.patch('api.equity_quote.EquityClient.__init__', return_value=None)
-    mocker.patch('api.index_quote.IndexClient.__init__', return_value=None)
-    mock_ws_client = mocker.patch('api.currency_quote.WebSocketClient')
-
-    os.environ["HISTORY_LENGTH"] = '13'
-    os.environ["MARKET_DIRECTION_THRESHOLD"] = '.25'
-    os.environ["CHANGE_THRESHOLD"] = '.1'
-    os.environ["CURRENCY_TICKER"] = '123'
-    os.environ["CURRENCY_API_KEY"] = 'key'
-    os.environ["TARGET_SYMBOL"] = 'SCHB'
     
-    tt = TransactionTrigger(history=[0], test_mode=True)
-    tt.equity_client = MockClient()
-    tt.currency_client = MockClient()
-    tt.cached_checks_limit = 100
-    tt.is_up_market = True
-    tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11]
-    assert tt.cancel_selloff() == False
-    tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 8]
-    tt.cancel_criteria = {'key': datetime.datetime.now()}
-    tt.update_quick_selloff_criteria()
-    assert tt.cancel_selloff() == True
-    
-@freeze_time("2012-01-14 12:21:34")
-def test_broadbased_selloff(mocker):
-    mocker.patch('api.equity_quote.EquityClient.__init__', return_value=None)
-    mocker.patch('api.index_quote.IndexClient.__init__', return_value=None)
-    mock_ws_client = mocker.patch('api.currency_quote.WebSocketClient')
-
-    os.environ["HISTORY_LENGTH"] = '13'
-    os.environ["MARKET_DIRECTION_THRESHOLD"] = '.25'
-    os.environ["CHANGE_THRESHOLD"] = '.1'
-    os.environ["CURRENCY_TICKER"] = '123'
-    os.environ["CURRENCY_API_KEY"] = 'key'
-    os.environ["TARGET_SYMBOL"] = 'SCHB'
-    
-    tt = TransactionTrigger(history=[0], test_mode=True)
-    tt.equity_client = MockClient()
-    tt.currency_client = MockClient()
-    tt.cached_checks_limit = 100
-    tt.is_up_market = True
-    tt.history=[11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 8]
-    tt.equity_client.broadbased_snapshot = 1
-    assert tt.cancel_selloff() == False
-    tt.equity_client.broadbased_snapshot = -1
-    tt.cancel_criteria = {'key': datetime.datetime.now()}
-    tt.update_quick_selloff_criteria()
-    assert tt.cancel_selloff() == True
-
 def test_broadbased(mocker):
     mocker.patch('api.equity_quote.EquityClient.__init__', return_value=None)
     mocker.patch('api.index_quote.IndexClient.__init__', return_value=None)

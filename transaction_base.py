@@ -40,6 +40,7 @@ class TransactionBase:
         self.ratio_buffer = float(os.getenv('RATIO_BUFFER', .00035))
 
         time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)
+        self.time_eod = datetime.datetime.now().replace(hour=14, minute=59, second=0, microsecond=0)
         self.cancel_criteria = {
             'micro_minus_short': time_731am,
             'size': time_731am,
@@ -99,13 +100,7 @@ class TransactionBase:
     def cancel_selloff(self):
         now = datetime.datetime.now()
 
-        logger.info("Checking cancel selloff criteria")
-        logger.info(self.cancel_criteria)
-
-        for key in self.cancel_criteria.keys():
-            if (abs((self.cancel_criteria[key] - now).total_seconds()) > 15):
-                return False
-        return True
+        return now > self.time_eod
     
     def broadbased_reference_ratio_up(self):
         now = datetime.datetime.now()
