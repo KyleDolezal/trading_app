@@ -71,7 +71,7 @@ class TransactionBase:
 
     def update_broadbased_reference_ratio(self):
         while True:
-            if self.equity_client.broadbased_trending() and self.equity_client.reference_trending():
+            if self.equity_client.broadbased_trending() or self.equity_client.reference_trending():
                 if  self.equity_client.short_term_avg_price != 0:
                     now = datetime.datetime.now()
                     current_ratio = float(self.equity_client.broadbased_average / self.equity_client.short_term_avg_price)

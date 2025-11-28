@@ -29,7 +29,7 @@ class App:
             pass
 
         self.equity_client = EquityClient(logger = logger)
-        time.sleep(90)
+        time.sleep(9)
 
         symbols = [os.getenv('TARGET_SYMBOL'), os.getenv('INVERSE_TARGET_SYMBOL')]
 
