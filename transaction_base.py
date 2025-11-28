@@ -81,6 +81,8 @@ class TransactionBase:
                             "up": current_ratio > self.broadbased_reference_ratio['value'],
                             "timestamp": now
                         }
+                        logger.info("Updating broadbased to: {}".format(self.broadbased_reference_ratio['value']))
+                        self.equity_client.lastbought = datetime.datetime.now()
             if self.test_mode:
                 return
             
