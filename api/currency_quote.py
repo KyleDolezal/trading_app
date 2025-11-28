@@ -73,12 +73,18 @@ class CurrencyClient:
 
     def update_size(self, val):
         self.size.append(val)
+        avg = statistics.mean(self.size)
 
         if len(self.size) == 25:
-            avg = statistics.mean(self.size)
             self.size_diff = avg - self.previous_avg
             self.previous_avg = avg
             self.size = []
+
+        if len(self.size) > 1:
+            micro_size = self.size[-1] - statistics.mean(self.size)
+
+            if abs(micro_size) > abs(self.size_diff):
+                self.size_diff = micro_size
 
     def update_ema_diff(self):
         while True:
@@ -163,7 +169,7 @@ class CurrencyClient:
     def get_snapshot(self):
         response = None
         try:
-            response = requests.get("https://api.polygon.io/v1/indicators/rsi/C:USD{}?timespan=minute&window=3&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key))                       
+            response = requests.get("https://api.massive.com/v1/indicators/rsi/C:USD{}?timespan=minute&window=3&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key))                       
         except(Exception) as e:
             self.logger.error("Problem requesting rsi information: {}".format(e))
         return self.parse_snapshot(response.json())
@@ -171,7 +177,7 @@ class CurrencyClient:
     def get_longterm(self):
         response = None
         try:
-            response = requests.get("https://api.polygon.io/v1/indicators/rsi/C:USD{}?timespan=minute&window=10&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key))            
+            response = requests.get("https://api.massive.com/v1/indicators/rsi/C:USD{}?timespan=minute&window=10&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key))            
         except(Exception) as e:
             self.logger.error("Problem requesting longterm rsi information: {}".format(e))
         return self.parse_snapshot(response.json())
@@ -183,7 +189,7 @@ class CurrencyClient:
     def get_macd(self):
         response = None
         try:
-            response = requests.get("https://api.polygon.io/v1/indicators/macd/C:USD{}?timespan=minute&short_window=6&long_window=9&signal_window=4&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key))        
+            response = requests.get("https://api.massive.com/v1/indicators/macd/C:USD{}?timespan=minute&short_window=6&long_window=9&signal_window=4&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key))        
         except(Exception) as e:
             self.logger.error("Problem requesting macd information: {}".format(e))
         return self.parse_macd(response.json())
@@ -191,7 +197,7 @@ class CurrencyClient:
     def get_bounds(self):
         response = None
         try:
-            response = requests.get("https://api.polygon.io/v2/snapshot/locale/global/markets/forex/tickers/C:USDJPY?apiKey={}".format(self.currency_ticker, self.api_key))        
+            response = requests.get("https://api.massive.com/v2/snapshot/locale/global/markets/forex/tickers/C:USDJPY?apiKey={}".format(self.currency_ticker, self.api_key))        
         except(Exception) as e:
             self.logger.error("Problem requesting bounds information: {}".format(e))
         return self.parse_bounds(response.json())
@@ -199,8 +205,8 @@ class CurrencyClient:
     def get_ema_diff(self):
         response = None
         try:
-            ema_response = requests.get("https://api.polygon.io/v1/indicators/ema/C:USD{}?timespan=minute&window=7&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key)) 
-            sma_response = requests.get("https://api.polygon.io/v1/indicators/sma/C:USD{}?timespan=minute&window=7&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key)) 
+            ema_response = requests.get("https://api.massive.com/v1/indicators/ema/C:USD{}?timespan=minute&window=7&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key)) 
+            sma_response = requests.get("https://api.massive.com/v1/indicators/sma/C:USD{}?timespan=minute&window=7&series_type=close&order=desc&limit=1&apiKey={}".format(self.currency_ticker, self.api_key)) 
             ema_val = self.parse_snapshot(ema_response.json())['value']
             sma_val = self.parse_snapshot(sma_response.json())['value']
             return float(ema_val) - float(sma_val)

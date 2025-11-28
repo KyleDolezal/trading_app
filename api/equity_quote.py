@@ -262,7 +262,7 @@ class EquityClient:
         for i in range(20):
             try:
                 if self.test_mode:
-                    resp = requests.get("https://api.polygon.io/v2/snapshot/locale/global/markets/crypto/tickers/X:{}USD?apiKey={}".format(self.currency_ticker, self.api_key))
+                    resp = requests.get("https://api.massive.com/v2/snapshot/locale/global/markets/crypto/tickers/X:{}USD?apiKey={}".format(self.currency_ticker, self.api_key))
                     raw_percent = resp.json()['ticker']['todaysChangePerc']
                     if symbol == self.target_symbol:
                         return raw_percent
@@ -274,16 +274,16 @@ class EquityClient:
                     minutes_from_831am = round(time_delta_to_831am.seconds / 60)
                     now = round(now.timestamp())
             
-                    from_831_response = requests.get("https://api.polygon.io/v1/indicators/ema/{}?timestamp.gte={}&timespan=minute&adjusted=true&window={}&series_type=close&order=desc&limit=1&apiKey={}".format(symbol, now, minutes_from_831am, self.api_key))
+                    from_831_response = requests.get("https://api.massive.com/v1/indicators/ema/{}?timestamp.gte={}&timespan=minute&adjusted=true&window={}&series_type=close&order=desc&limit=1&apiKey={}".format(symbol, now, minutes_from_831am, self.api_key))
                     while len(from_831_response.json()['results']['values']) == 0:
                         time.sleep(.2)
-                        from_831_response = requests.get("https://api.polygon.io/v1/indicators/ema/{}?timestamp.gte={}&timespan=minute&adjusted=true&window={}&series_type=close&order=desc&limit=1&apiKey={}".format(symbol, now, minutes_from_831am, self.api_key))
+                        from_831_response = requests.get("https://api.massive.com/v1/indicators/ema/{}?timestamp.gte={}&timespan=minute&adjusted=true&window={}&series_type=close&order=desc&limit=1&apiKey={}".format(symbol, now, minutes_from_831am, self.api_key))
                     ema_since_831_price = float(self._parse_ema_price(from_831_response.json()))
 
-                    from_5_mins_ago_resp = requests.get("https://api.polygon.io/v1/indicators/ema/{}?timestamp.gte={}&timespan=minute&adjusted=true&window={}&series_type=close&order=desc&limit=1&apiKey={}".format(symbol, now, 5, self.api_key))
+                    from_5_mins_ago_resp = requests.get("https://api.massive.com/v1/indicators/ema/{}?timestamp.gte={}&timespan=minute&adjusted=true&window={}&series_type=close&order=desc&limit=1&apiKey={}".format(symbol, now, 5, self.api_key))
                     while len(from_5_mins_ago_resp.json()['results']['values']) == 0:
                         time.sleep(.2)
-                        from_5_mins_ago_resp = requests.get("https://api.polygon.io/v1/indicators/ema/{}?timestamp.gte={}&timespan=minute&adjusted=true&window={}&series_type=close&order=desc&limit=1&apiKey={}".format(symbol, now, 5, self.api_key))
+                        from_5_mins_ago_resp = requests.get("https://api.massive.com/v1/indicators/ema/{}?timestamp.gte={}&timespan=minute&adjusted=true&window={}&series_type=close&order=desc&limit=1&apiKey={}".format(symbol, now, 5, self.api_key))
                     ema_since_5m_price = float(self._parse_ema_price(from_5_mins_ago_resp.json()))
 
                     return self._calculate_percent(ema_since_831_price, ema_since_5m_price)
@@ -306,7 +306,7 @@ class EquityClient:
     def get_fixed_snapshot(self):
         response = None
         try:
-            response = requests.get("https://api.polygon.io/v1/indicators/rsi/{}?timespan=minute&adjusted=true&window=2&series_type=close&order=desc&limit=10&apiKey={}".format(self.fixed_income_ticker, self.api_key))                       
+            response = requests.get("https://api.massive.com/v1/indicators/rsi/{}?timespan=minute&adjusted=true&window=2&series_type=close&order=desc&limit=10&apiKey={}".format(self.fixed_income_ticker, self.api_key))                       
             return self.parse_rsi_snapshot(response.json())
         except(Exception) as e:
             self.logger.error("Problem requesting rsi information: {}".format(e))
@@ -315,7 +315,7 @@ class EquityClient:
     def get_broadbased_snapshot(self):
         response = None
         try:
-            response = requests.get("https://api.polygon.io/v1/indicators/rsi/{}?timespan=minute&adjusted=true&window=5&series_type=close&order=desc&limit=10&apiKey={}".format(self.broadbased_ticker, self.api_key))                       
+            response = requests.get("https://api.massive.com/v1/indicators/rsi/{}?timespan=minute&adjusted=true&window=5&series_type=close&order=desc&limit=10&apiKey={}".format(self.broadbased_ticker, self.api_key))                       
             return self.parse_rsi_snapshot(response.json())
         except(Exception) as e:
             self.logger.error("Problem requesting rsi information: {}".format(e))
