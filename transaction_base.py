@@ -38,6 +38,7 @@ class TransactionBase:
         self.size_selloff_threshold_multiplier = float(os.getenv('SIZE_SELLOFF_THRESHOLD_MULTIPLIER', 4))
         self.quick_selloff_threshold = float(os.getenv('QUICK_SELLOFF_THRESHOLD', .1))
         self.ratio_buffer = float(os.getenv('RATIO_BUFFER', .00035))
+        self.bought_price = 0
 
         time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)
         self.time_eod = datetime.datetime.now().replace(hour=14, minute=59, second=0, microsecond=0)
@@ -100,9 +101,8 @@ class TransactionBase:
             self.quick_selloff_criteria = datetime.datetime.now()
         
     def cancel_selloff(self):
-        now = datetime.datetime.now()
-
-        return now > self.time_eod
+        return self.bought_price - self.equity_client.bid_ask_mean(self.target_symbol) > .07
+        
     
     def broadbased_reference_ratio_up(self):
         now = datetime.datetime.now()

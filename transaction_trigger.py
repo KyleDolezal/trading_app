@@ -45,6 +45,7 @@ class TransactionTrigger(TransactionBase):
                 self.broadbased_reference_ratio_up() and \
                 self.last_trend() and \
                 (self.test_mode or self.equity_client.bootstrapped()):
+            self.bought_price = self.equity_client.bid_ask_mean(self.target_symbol)
             return 'buy'
         else:
             return 'hold'

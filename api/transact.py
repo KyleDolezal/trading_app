@@ -20,7 +20,6 @@ class TransactClient(ApiBase):
             if res.status_code == 400:
                 logger.info('Original order already filled')
                 return
-
         order = self.client.order_place(self.account_number, json)
         if order.status_code != 201:
             logger.error("Error with order: {}".format(order.headers))
@@ -40,8 +39,8 @@ class TransactClient(ApiBase):
 
         request_body_json = {
             "orderStrategyType": "TRIGGER",
-            "session": "NORMAL",
-            "duration": "DAY",
+            "session": "SEAMLESS",
+            "duration": "GOOD_TILL_CANCEL",
             "orderType": "LIMIT",
             "price": buy_price,
             "orderLegCollection": [
@@ -56,43 +55,22 @@ class TransactClient(ApiBase):
             ],
             "childOrderStrategies": [
             {
-                "orderStrategyType": "OCO",
-                "childOrderStrategies": [
-                {
-                    "orderType": "LIMIT",
-                    "session": "NORMAL",
-                    "price": sell_price,
-                    "duration": "DAY",
-                    "orderStrategyType": 'SINGLE',
-                    "orderLegCollection": [
-                        {
-                            "instruction": "SELL",
-                            "quantity": quantity,
-                            "instrument": {
-                                "symbol": self.target_symbol,
-                                "assetType": "EQUITY"
-                            }
+                "orderType": "LIMIT",
+                "session": "SEAMLESS",
+                "duration": "GOOD_TILL_CANCEL",
+                "price": sell_price,
+                "orderStrategyType": 'SINGLE',
+                "orderLegCollection": [
+                    {
+                        "instruction": "SELL",
+                        "quantity": quantity,
+                        "instrument": {
+                            "symbol": self.target_symbol,
+                            "assetType": "EQUITY"
                         }
-                    ]
-                },
-                {
-                    "orderType": "STOP",
-                    "session": "NORMAL",
-                    "stopPrice": stop_price,
-                    "duration": "DAY",
-                    "orderStrategyType": 'SINGLE',
-                    "orderLegCollection": [
-                        {
-                            "instruction": "SELL",
-                            "quantity": quantity,
-                            "instrument": {
-                                "symbol": self.target_symbol,
-                                "assetType": "EQUITY"
-                            }
-                        }
-                    ]
-                }]
-            }]  
+                    }
+                ]
+            }]
         }
 
         return self._transact(request_body_json, order_id_to_update=order_id_to_update)
