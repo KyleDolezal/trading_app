@@ -12,6 +12,7 @@ class TransactClient(ApiBase):
         self.target_symbol = target_symbol
         self.order_status = OrderStatus()
         self.stop_value = float(os.getenv('STOP_VALUE', .2))
+        self.stop_value = float(os.getenv('LIMIT_VALUE', .2))
     
     def _transact(self, json, order_id_to_update=None):
         order = None
@@ -32,46 +33,93 @@ class TransactClient(ApiBase):
     def cancel(self, order_id):
         return self.client.order_cancel(self.account_number, order_id)
     
-    def buy(self, quantity, bounds_value, order_id_to_update=None):
-        buy_price = round(bounds_value, 2)
-        sell_price = round(buy_price + .01, 2)
-        stop_price = round(sell_price - self.stop_value, 2)
+    def buy(self, quantity, bounds_value=None, order_id_to_update=None):
+        buy_price = round((bounds_value), 2)
 
-        request_body_json = {
-            "orderStrategyType": "TRIGGER",
-            "session": "SEAMLESS",
-            "duration": "GOOD_TILL_CANCEL",
-            "orderType": "LIMIT",
-            "price": buy_price,
-            "orderLegCollection": [
-                {
-                    "instruction": "BUY",
-                    "instrument": {
-                        "assetType": "EQUITY",
-                        "symbol": self.target_symbol
-                    },
-                    "quantity": quantity
-                }
-            ],
-            "childOrderStrategies": [
-            {
+        sell_multiplier = .0018
+        stop_multiplier = .0009
+
+        sell_addition = buy_price * sell_multiplier
+        stop_addition = buy_price * stop_multiplier
+
+        sell_price = round(buy_price + sell_addition, 2)
+        stop_price = round(buy_price - stop_addition, 2)
+
+        request_body_json = {}
+
+        if bounds_value:
+            request_body_json = {
+                "orderStrategyType": "TRIGGER",
+                "session": "NORMAL",
+                "duration": "DAY",
                 "orderType": "LIMIT",
-                "session": "SEAMLESS",
-                "duration": "GOOD_TILL_CANCEL",
-                "price": sell_price,
-                "orderStrategyType": 'SINGLE',
+                "price": buy_price,
                 "orderLegCollection": [
                     {
-                        "instruction": "SELL",
-                        "quantity": quantity,
+                        "instruction": "BUY",
                         "instrument": {
-                            "symbol": self.target_symbol,
-                            "assetType": "EQUITY"
-                        }
+                            "assetType": "EQUITY",
+                            "symbol": self.target_symbol
+                        },
+                        "quantity": quantity
+                    }
+                ],
+                "childOrderStrategies": [
+                {
+                    "orderStrategyType": "OCO",
+                    "childOrderStrategies": [
+                    {
+                        "orderType": "LIMIT",
+                        "session": "NORMAL",
+                        "price": sell_price,
+                        "duration": "DAY",
+                        "orderStrategyType": 'SINGLE',
+                        "orderLegCollection": [
+                            {
+                                "instruction": "SELL",
+                                "quantity": quantity,
+                                "instrument": {
+                                    "symbol": self.target_symbol,
+                                    "assetType": "EQUITY"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "orderType": "STOP",
+                        "session": "NORMAL",
+                        "stopPrice": stop_price,
+                        "duration": "DAY",
+                        "orderStrategyType": 'SINGLE',
+                        "orderLegCollection": [
+                            {
+                                "instruction": "SELL",
+                                "quantity": quantity,
+                                "instrument": {
+                                    "symbol": self.target_symbol,
+                                    "assetType": "EQUITY"
+                                }
+                            }
+                        ]
+                    }]
+                }]  
+            }
+        else:
+            request_body_json = {
+                "orderType": 'MARKET',
+                "session": "NORMAL",
+                "duration": "DAY",
+                "orderStrategyType": "SINGLE",
+                "orderLegCollection": [
+                    {"instruction": "BUY",
+                    "quantity": quantity,
+                    "instrument": {
+                        "symbol": self.target_symbol,
+                        "assetType": "EQUITY"
+                    }
                     }
                 ]
-            }]
-        }
+            }
 
         return self._transact(request_body_json, order_id_to_update=order_id_to_update)
     
@@ -97,6 +145,7 @@ class TransactClient(ApiBase):
             }
         else:
             stop_price = round(bounds_value - self.stop_value, 2)
+            limit_price = round(bounds_value + self.limit_value, 2)
 
             request_body_json = {
                 "orderStrategyType": "OCO",

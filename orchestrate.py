@@ -113,40 +113,22 @@ class Orchestrator():
         now = datetime.datetime.now()
         self.equity_client.lastbought = now
 
-        if source_price == None:
-            source_price = self.transaction_trigger.get_price()
+        source_price = self.equity_client.bid_ask_mean(self.target_symbol)
     
         order = None
-        for i in range(20):
-            quantity = self.buyable_shares
-            try:
-                if quantity < 1:
-                    return
-                order = self.transact_client.buy(self.buyable_shares, self.equity_client.bid_ask_mean(self.target_symbol))
-                self.transaction_trigger._diagnostic()
-                break
-            except(Exception) as e:
-                time.sleep(.01)
-            if i % 5 == 0:
-                self.account_status.update_positions()
-                self.buyable_shares = self.account_status.calculate_buyable_shares()['shares']
-                time.sleep(5)
-        order_id = self.order_status.get_order_id(order)
-        self._populate_order_sell_ids(order_id)
-        self.handle_contrary_trend(order_id)
-        self.equity_bought_price = self.order_status.await_order_filled([order_id], buy_order=True)
 
-        if self.equity_bought_price == None:
-            time.sleep(2)
-            self.handle_contrary_trend(order_id)
-            self.equity_bought_price = self.order_status.await_order_filled([order_id], buy_order=True)
-
-        if self.equity_bought_price == None:    
-            self.transact_client.cancel(order_id)
-            time.sleep(.025)
-            self.account_status.update_positions()
-            self.buyable_shares = self.account_status.calculate_buyable_shares()['shares']
+        quantity = self.buyable_shares
+        if quantity < 1:
             return
+        order = self.transact_client.buy(quantity)
+        self.transaction_trigger._diagnostic()
+                
+        order_id = self.order_status.get_order_id(order)
+        self.equity_bought_price = self.order_status.await_order_filled([order_id])
+
+        sell_order = self.transact_client.sell(quantity, 'LIMIT', bounds_value=self.equity_bought_price)
+        sell_id = self.order_status.get_order_id(sell_order)
+        self._populate_order_sell_ids(sell_id)
         
         self.record_transaction(source_price, 'buy', quantity, order_id)
         self.account_status.update_positions()
