@@ -132,10 +132,15 @@ class Orchestrator():
             time.sleep(1)    
             if self.equity_bought_price == None:
                 self.transact_client.cancel(order_id)
-                time.sleep(1)
+                time.sleep(1.5)
                 self.account_status.update_positions()
                 if self.account_status.calculate_sellable_shares() < 1:
                     return     
+                else:
+                    self.equity_bought_price = self.equity_client.bid_ask_mean(self.target_symbol)
+
+        if self.equity_bought_price != None:
+            self.sellable_shares = quantity
 
         sell_order = self.transact_client.sell(quantity, 'LIMIT', bounds_value=self.equity_bought_price)
         sell_id = self.order_status.get_order_id(sell_order)
