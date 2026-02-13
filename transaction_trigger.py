@@ -28,7 +28,7 @@ class TransactionTrigger(TransactionBase):
             self.cancel_criteria['broadbased_selloff'] = now
         
     def get_action(self, price=None):
-        if (datetime.datetime.now() < self.today831am) and not self.test_mode:
+        if (datetime.datetime.now() < self.today829am) and not self.test_mode:
             return 'hold'
         if (datetime.datetime.now() < self.today245pm or self.test_mode):
             self.bought_price = self.equity_client.bid_ask_mean(self.target_symbol)

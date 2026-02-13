@@ -11,8 +11,8 @@ class TransactClient(ApiBase):
         super().__init__()
         self.target_symbol = target_symbol
         self.order_status = OrderStatus()
-        self.stop_value = float(os.getenv('STOP_VALUE', .2))
-        self.stop_value = float(os.getenv('LIMIT_VALUE', .2))
+        self.stop_value = .1
+        self.limit_value = .01
     
     def _transact(self, json, order_id_to_update=None):
         order = None
@@ -47,7 +47,7 @@ class TransactClient(ApiBase):
 
         request_body_json = {}
 
-        if bounds_value:
+        if False:
             request_body_json = {
                 "orderStrategyType": "TRIGGER",
                 "session": "NORMAL",
@@ -106,10 +106,11 @@ class TransactClient(ApiBase):
             }
         else:
             request_body_json = {
-                "orderType": 'MARKET',
-                "session": "NORMAL",
-                "duration": "DAY",
+                "orderType": 'LIMIT',
+                "session": "SEAMLESS",
+                "duration": "GOOD_TILL_CANCEL",
                 "orderStrategyType": "SINGLE",
+                "price": buy_price,
                 "orderLegCollection": [
                     {"instruction": "BUY",
                     "quantity": quantity,
@@ -153,7 +154,7 @@ class TransactClient(ApiBase):
                     {
                         "orderType": "LIMIT",
                         "session": "NORMAL",
-                        "price": bounds_value,
+                        "price": limit_price,
                         "duration": "DAY",
                         "orderStrategyType": "SINGLE",
                         "orderLegCollection": [

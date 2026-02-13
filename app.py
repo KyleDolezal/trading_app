@@ -24,12 +24,12 @@ class App:
         print("Welcome to the trading app. Hit \'q\' to quit.")
         load_dotenv()
 
-        today831am = datetime.datetime.now().replace(hour=8, minute=29, second=0, microsecond=0)
-        while datetime.datetime.now() < today831am:
+        today829am = datetime.datetime.now().replace(hour=8, minute=29, second=0, microsecond=0)
+        while datetime.datetime.now() < today829am:
             pass
 
         self.equity_client = EquityClient(logger = logger)
-        time.sleep(9)
+        time.sleep(2)
 
         symbols = [os.getenv('TARGET_SYMBOL'), os.getenv('INVERSE_TARGET_SYMBOL')]
 

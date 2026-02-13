@@ -21,14 +21,13 @@ class TransactionBase:
         self.size_floor = float(os.getenv('SIZE_FLOOR', .01))
         self.history = history
         self.currency_client = currency_client
-        if len(self.history) == 0:
-            self._populate_price()
+
         self.logger = logger
         self.vol_diff_threshold = float(os.getenv('VOL_DIFF_THRESHOLD', .1))
 
         self.limit_value = float(os.getenv('LIMIT_VALUE', 500))
         self.sales = []
-        self.today831am = datetime.datetime.now().replace(hour=8, minute=29, second=0, microsecond=0)
+        self.today829am = datetime.datetime.now().replace(hour=8, minute=29, second=0, microsecond=0)
         self.today245pm = datetime.datetime.now().replace(hour=8, minute=30, second=0, microsecond=0)
         self.ema_diff = 0
         self.velocity_threshold = float(os.getenv('VELOCITY_THRESHOLD', 500))
@@ -60,15 +59,15 @@ class TransactionBase:
 
         thread_cancel_criteria = threading.Thread(target=self.update_cancel_sell_attributes)
         if not self.test_mode:
-            thread_cancel_criteria.start()
+            pass
         
         thread_selloff_criteria = threading.Thread(target=self.update_quick_selloff_criteria_task)
         if not self.test_mode:
-            thread_selloff_criteria.start()
+            pass
 
         thread_ratio = threading.Thread(target=self.update_broadbased_reference_ratio)
         if not self.test_mode:
-            thread_ratio.start()
+            pass
 
     def update_broadbased_reference_ratio(self):
         while True:

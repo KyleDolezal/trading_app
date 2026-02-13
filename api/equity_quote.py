@@ -70,14 +70,14 @@ class EquityClient:
 
         self.client = RESTClient(self.api_key)
 
-        self.today831am = datetime.datetime.now().replace(hour=8, minute=31, second=0, microsecond=0)
+        self.today829am = datetime.datetime.now().replace(hour=8, minute=31, second=0, microsecond=0)
 
         self.streaming_client = WebSocketClient(
 	        api_key=self.api_key,
             feed=Feed.RealTime,
             market=Market.Stocks
 	    )
-        self.streaming_client.subscribe("Q.{},Q".format(self.target_symbol, self.inverse_target_symbol))
+        self.streaming_client.subscribe("Q.{},Q.{}".format(self.target_symbol, self.inverse_target_symbol))
 
         self.threading_update = threading.Thread(target=self.updates)
         self.threading_update.start()
@@ -270,7 +270,7 @@ class EquityClient:
                         return raw_percent * -1
                 else:
                     now = datetime.datetime.now()
-                    time_delta_to_831am = now - self.today831am
+                    time_delta_to_831am = now - self.today829am
                     minutes_from_831am = round(time_delta_to_831am.seconds / 60)
                     now = round(now.timestamp())
             

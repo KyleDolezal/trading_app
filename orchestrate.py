@@ -79,7 +79,8 @@ class Orchestrator():
         
         else:
             if self.sellable_shares == 0:
-                self.sellable_shares = self.buyable_shares
+                self.account_status.update_positions()
+                self.sellable_shares = self.account_status.calculate_sellable_shares()
     
             res = self.order_status.await_order_filled([str(self.limit_id)], selloff_check_method=self.transaction_trigger.cancel_selloff)
             if res == None:
@@ -117,15 +118,24 @@ class Orchestrator():
     
         order = None
 
-        # quantity = self.buyable_shares
-        quantity = 3 # WIP
+        quantity = self.buyable_shares
         if quantity < 1:
             return
-        order = self.transact_client.buy(quantity)
+
+        order = self.transact_client.buy(quantity, bounds_value=source_price)
         self.transaction_trigger._diagnostic()
                 
         order_id = self.order_status.get_order_id(order)
-        self.equity_bought_price = self.order_status.await_order_filled([order_id])
+        self.equity_bought_price = self.order_status.await_order_filled([order_id], buy_order=True)
+        
+        if self.equity_bought_price == None:
+            time.sleep(1)    
+            if self.equity_bought_price == None:
+                self.transact_client.cancel(order_id)
+                time.sleep(1)
+                self.account_status.update_positions()
+                if self.account_status.calculate_sellable_shares() < 1:
+                    return     
 
         sell_order = self.transact_client.sell(quantity, 'LIMIT', bounds_value=self.equity_bought_price)
         sell_id = self.order_status.get_order_id(sell_order)
