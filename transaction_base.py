@@ -101,7 +101,7 @@ class TransactionBase:
             self.quick_selloff_criteria = datetime.datetime.now()
         
     def cancel_selloff(self):
-        return self.bought_price - self.equity_client.bid_ask_mean(self.target_symbol) > .07
+        return False
         
     
     def broadbased_reference_ratio_up(self):
