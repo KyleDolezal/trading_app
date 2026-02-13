@@ -51,7 +51,7 @@ class CurrencyClient:
             feed=Feed.RealTime,
         	market=Market.Forex
 	    )
-        self.streaming_client.subscribe("CAS.USD/{}".format(self.currency_ticker))
+        # self.streaming_client.subscribe("CAS.USD/{}".format(self.currency_ticker))
 
         self.threading_update = threading.Thread(target=self.updates)
         self.threading_update.start()

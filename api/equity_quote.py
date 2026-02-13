@@ -77,7 +77,7 @@ class EquityClient:
             feed=Feed.RealTime,
             market=Market.Stocks
 	    )
-        self.streaming_client.subscribe("Q.{},Q.{},A.{},A.{},A.{}".format(self.target_symbol, self.inverse_target_symbol, self.reference_ticker, self.volatility_ticker, self.broadbased_ticker))
+        self.streaming_client.subscribe("Q.{},Q".format(self.target_symbol, self.inverse_target_symbol))
 
         self.threading_update = threading.Thread(target=self.updates)
         self.threading_update.start()
