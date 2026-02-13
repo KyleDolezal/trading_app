@@ -28,12 +28,6 @@ class TransactionTrigger(TransactionBase):
             self.cancel_criteria['broadbased_selloff'] = now
         
     def get_action(self, price=None):
-        if price == None:
-            price = self.currency_client.get_forex_quote()
-        self.history.append(price)
-        while len(self.history) > self.history_length:
-            self.history = self.history[1:]
-
         if (datetime.datetime.now() < self.today831am) and not self.test_mode:
             return 'hold'
         if (datetime.datetime.now() < self.today245pm or self.test_mode):
