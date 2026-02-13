@@ -159,12 +159,4 @@ class TransactionBase:
     def _diagnostic(self):
         logger.info("Buy action ----------------")
         logger.info("Expected price: {}".format(self.equity_client.bid_ask_mean(self.target_symbol)))
-        logger.info("Size diff: {}".format(self.currency_client.size_diff))
-        logger.info("Time since snapshot: {}".format(self._time_since_snapshot()))
-        logger.info("Snapshot value: {}".format(self.currency_client.snapshot))
-        logger.info("MACD diff: {}".format(self.currency_client.macd_diff))
-        logger.info("EMA diff: {}".format(self.currency_client.ema_diff))
-        logger.info("Longterm value: {}".format(self.currency_client.longterm))
-        logger.info("Bid spread: {}".format(self.currency_client.bid_spread))
-        logger.info("Size diff: {}".format(self.currency_client.size_diff))
         logger.info("---------------------")
