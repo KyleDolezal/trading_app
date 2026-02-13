@@ -24,7 +24,7 @@ class App:
         print("Welcome to the trading app. Hit \'q\' to quit.")
         load_dotenv()
 
-        today829am = datetime.datetime.now().replace(hour=8, minute=29, second=0, microsecond=0)
+        today829am = datetime.datetime.now().replace(hour=8, minute=28, second=50, microsecond=0)
         while datetime.datetime.now() < today829am:
             pass
 
@@ -50,9 +50,6 @@ class App:
         try:
             while True:
                 action = self.orchestrator.orchestrate() 
-                if action != 'hold':
-                    self.inverse_orchestrator.account_status.update_positions()
-                    self.inverse_orchestrator._prepare_next_transaction()
         except Exception as e:
             logging.error(e)
 
@@ -61,9 +58,6 @@ class App:
         try:
             while True:
                 action = self.inverse_orchestrator.orchestrate()
-                if action != 'hold':
-                    self.orchestrator.account_status.update_positions()
-                    self.orchestrator._prepare_next_transaction()
         except Exception as e:
             logging.error(e)
 
