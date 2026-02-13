@@ -117,7 +117,8 @@ class Orchestrator():
     
         order = None
 
-        quantity = self.buyable_shares
+        # quantity = self.buyable_shares
+        quantity = 3 # WIP
         if quantity < 1:
             return
         order = self.transact_client.buy(quantity)
