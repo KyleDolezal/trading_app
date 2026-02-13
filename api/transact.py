@@ -11,8 +11,8 @@ class TransactClient(ApiBase):
         super().__init__()
         self.target_symbol = target_symbol
         self.order_status = OrderStatus()
-        self.stop_value = os.getenv('STOP_VALUE', .05)
-        self.limit_value = os.getenv('LIMIT_VALUE', .1)
+        self.stop_value = float(os.getenv('STOP_VALUE', .05))
+        self.limit_value = float(os.getenv('LIMIT_VALUE', .1))
     
     def _transact(self, json, order_id_to_update=None):
         order = None
