@@ -103,9 +103,10 @@ class TransactClient(ApiBase):
                         ]
                     },
                     {
-                        "orderType": "STOP",
+                        "orderType": "STOP_LIMIT",
                         "session": "NORMAL",
                         "stopPrice": stop_price,
+                        "price": stop_price,
                         "duration": "DAY",
                         "orderStrategyType": "SINGLE",
                         "orderLegCollection": [
