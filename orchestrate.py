@@ -142,7 +142,15 @@ class Orchestrator():
         if self.equity_bought_price != None:
             self.sellable_shares = quantity
 
-        sell_order = self.transact_client.sell(quantity, 'LIMIT', bounds_value=self.equity_bought_price)
+        sell_order = None
+
+        try:
+            sell_order = self.transact_client.sell(quantity, 'LIMIT', bounds_value=self.equity_bought_price)
+        except:
+            logger.error("Error with order place")
+            self.transact_client.sell(quantity, 'market')
+            
+
         sell_id = self.order_status.get_order_id(sell_order)
         self._populate_order_sell_ids(sell_id)
         
