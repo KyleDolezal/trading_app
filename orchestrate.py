@@ -82,9 +82,10 @@ class Orchestrator():
                 self.account_status.update_positions()
                 self.sellable_shares = self.account_status.calculate_sellable_shares()
     
-            res = self.order_status.await_order_filled([str(self.limit_id)], selloff_check_method=self.transaction_trigger.cancel_selloff)
+            res = self.order_status.await_order_filled([str(self.stop_id), str(self.limit_id)], selloff_check_method=self.transaction_trigger.cancel_selloff)
             if res == None:
                 logger.info('Cancelling outstanding sell orders and selling at market due to market conditions')
+                self.transact_client.cancel(self.limit_id)
                 self.transact_client.cancel(self.limit_id)
                 self.transact_client.sell(self.sellable_shares, 'market')
                 time.sleep(2)
@@ -129,7 +130,7 @@ class Orchestrator():
         self.equity_bought_price = self.order_status.await_order_filled([order_id], buy_order=True)
         
         if self.equity_bought_price == None:
-            time.sleep(1)    
+            time.sleep(1.5)    
             if self.equity_bought_price == None:
                 self.transact_client.cancel(order_id)
                 time.sleep(1.5)
@@ -163,4 +164,4 @@ class Orchestrator():
     def _populate_order_sell_ids(self, buy_id):
         order_id_int_ref = int(buy_id)
         self.limit_id = order_id_int_ref + 1
-        self.stop_id = self.limit_id + 2
+        self.stop_id = self.limit_id + 1

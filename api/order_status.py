@@ -53,6 +53,10 @@ class OrderStatus(ApiBase):
                     logger.info("initial buy order not filled")
                     return None
                 
+                if status.upper() == 'REJECTED':
+                    logger.info("Sell order rejected")
+                    return None
+                
                 if selloff_check_method != None and selloff_check_method():
                     return None
                 
