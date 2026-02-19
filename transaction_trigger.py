@@ -30,7 +30,7 @@ class TransactionTrigger(TransactionBase):
     def get_action(self, price=None):
         if (datetime.datetime.now() < self.today829am) and not self.test_mode:
             return 'hold'
-        if (datetime.datetime.now() < self.today830am or self.test_mode):
+        if (datetime.datetime.now() < self.today830am or self.test_mode) and self.equity_client.positive_up():
             self.bought_price = self.equity_client.bid_ask_mean(self.target_symbol)
             return 'buy'
         else:

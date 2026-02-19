@@ -149,11 +149,19 @@ class EquityClient:
     
     def update_price_history_values(self):
         while True:
-            self.update_short_term_history(self.reference_price)
-            self.update_micro_history_avg()
-            self.update_short_term_vol_history(self.volatility_price)
-            self.update_micro_vol_history_avg()
-            self.update_broadbased_history(self.broadbased_price)
+            self.update_short_term_history(self.price)
+            self.update_short_term_vol_history(self.inverse_price)
+            time.sleep(.25)
+
+    def positive_up(self):
+        if len(self.short_term_history) < 3:
+            return False
+        return self.short_term_history[-1] >= statistics.mean(self.short_term_history)
+
+    def inverse_up(self):
+        if len(self.short_term_vol_history) < 3:
+            return False
+        return self.short_term_vol_history[-1] >= statistics.mean(self.short_term_vol_history)
 
     def update_price(self, msgs: List[WebSocketMessage]):
         if self.test_mode:
