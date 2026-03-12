@@ -4,6 +4,7 @@ from api.api_base import ApiBase
 import time
 from api.order_status import OrderStatus
 from datetime import datetime
+import pdb
 import os
 
 class TransactClient(ApiBase):
@@ -36,22 +37,43 @@ class TransactClient(ApiBase):
     
     def buy(self, quantity, bounds_value=None, order_id_to_update=None):
         buy_price = round((bounds_value), 2)
+        sell_price = buy_price + .01
 
         request_body_json = {}
     
         request_body_json = {
-            "orderType": 'LIMIT',
+            "orderType": "LIMIT",
             "session": "SEAMLESS",
             "duration": "GOOD_TILL_CANCEL",
-            "orderStrategyType": "SINGLE",
+            "orderStrategyType": "TRIGGER",
             "price": buy_price,
             "orderLegCollection": [
-                {"instruction": "BUY",
-                "quantity": quantity,
-                "instrument": {
-                    "symbol": self.target_symbol,
-                    "assetType": "EQUITY"
+                {
+                    "instruction": "BUY",
+                    "quantity": quantity,
+                    "instrument": {
+                        "symbol": self.target_symbol,
+                        "assetType": "EQUITY"
+                    }
                 }
+            ],
+            "childOrderStrategies": [
+                {
+                    "orderType": "LIMIT",
+                    "session": "SEAMLESS",
+                    "duration": "GOOD_TILL_CANCEL",
+                    "orderStrategyType": "SINGLE",
+                    "price": sell_price,
+                    "orderLegCollection": [
+                        {
+                            "instruction": "SELL",
+                            "quantity": quantity,
+                            "instrument": {
+                                "symbol": self.target_symbol,
+                                "assetType": "EQUITY"
+                            }
+                        }
+                    ]
                 }
             ]
         }
