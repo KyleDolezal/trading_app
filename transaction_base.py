@@ -88,16 +88,13 @@ class TransactionBase:
             
 
     def update_cancel_sell_attributes(self):
-        while True:
-            self.update_cancel_criteria()
+        pass
 
     def update_quick_selloff_criteria_task(self):
-        while True:
-            self.update_quick_selloff_criteria()
+        pass
 
     def update_quick_selloff_criteria(self):
-        if self.last_trend_by_percent():
-            self.quick_selloff_criteria = datetime.datetime.now()
+        pass
         
     def cancel_selloff(self):
         return False

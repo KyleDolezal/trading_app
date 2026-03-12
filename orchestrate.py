@@ -82,10 +82,9 @@ class Orchestrator():
                 self.account_status.update_positions()
                 self.sellable_shares = self.account_status.calculate_sellable_shares()
     
-            res = self.order_status.await_order_filled([str(self.stop_id), str(self.limit_id)], selloff_check_method=self.transaction_trigger.cancel_selloff)
+            res = self.order_status.await_order_filled([str(self.limit_id)], selloff_check_method=self.transaction_trigger.cancel_selloff)
             if res == None:
                 logger.info('Cancelling outstanding sell orders and selling at market due to market conditions')
-                self.transact_client.cancel(self.limit_id)
                 self.transact_client.cancel(self.limit_id)
                 self.transact_client.sell(self.sellable_shares, 'market')
                 time.sleep(2)
@@ -97,9 +96,7 @@ class Orchestrator():
         self.waiting_for_action = 'buy'
 
     def handle_contrary_trend(self, order_id):
-        if not self.transaction_trigger.last_trend():
-            logger.info("Cancelling due to last trend")
-            self.transact_client.cancel(order_id)
+        pass
 
     def _buy_action(self, source_price=None):
         if self.buyable_shares < 1:
@@ -145,15 +142,7 @@ class Orchestrator():
 
         sell_order = None
 
-        try:
-            sell_order = self.transact_client.sell(quantity, 'LIMIT', bounds_value=self.equity_bought_price)
-        except:
-            logger.error("Error with order place")
-            self.transact_client.sell(quantity, 'market')
-            
-
-        sell_id = self.order_status.get_order_id(sell_order)
-        self._populate_order_sell_ids(sell_id)
+        self._populate_order_sell_ids(buy_id)
         
         self.record_transaction(source_price, 'buy', quantity, order_id)
         self.account_status.update_positions()
@@ -165,3 +154,5 @@ class Orchestrator():
         order_id_int_ref = int(buy_id)
         self.limit_id = order_id_int_ref + 1
         self.stop_id = self.limit_id + 1
+        print("the buy id {}".format(buy_id))
+        print("the limit id {}".format(limit_id))
