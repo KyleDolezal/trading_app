@@ -22,7 +22,7 @@ class TransactClient(ApiBase):
                 logger.info('Original order already filled')
                 return
         logger.info("Transaction information {}".format(json))
-        order = self.client.order_place(self.account_number, json)
+        order = self.client.place_order(self.account_number, json)
         if order.status_code != 201:
             logger.error("Error with order: {}".format(order.headers))
             logger.error(self.order_status.get_order_id(order))
