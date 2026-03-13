@@ -24,7 +24,7 @@ class App:
         print("Welcome to the trading app. Hit \'q\' to quit.")
         load_dotenv()
 
-        today829am = datetime.datetime.now().replace(hour=8, minute=28, second=50, microsecond=0)
+        today829am = datetime.datetime.now().replace(hour=10, minute=58, second=50, microsecond=0)
         while datetime.datetime.now() < today829am:
             pass
 

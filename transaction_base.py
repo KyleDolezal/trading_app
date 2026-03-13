@@ -27,8 +27,8 @@ class TransactionBase:
 
         self.limit_value = float(os.getenv('LIMIT_VALUE', 500))
         self.sales = []
-        self.today829am = datetime.datetime.now().replace(hour=8, minute=29, second=45, microsecond=0)
-        self.today830am = datetime.datetime.now().replace(hour=8, minute=30, second=0, microsecond=0)
+        self.today829am = datetime.datetime.now().replace(hour=11, minute=0, second=45, microsecond=0)
+        self.today830am = datetime.datetime.now().replace(hour=11, minute=50, second=0, microsecond=0)
         self.ema_diff = 0
         self.velocity_threshold = float(os.getenv('VELOCITY_THRESHOLD', 500))
         self.ema_diff_limit = float(os.getenv('EMA_DIFF_LIMIT', 2))
@@ -39,8 +39,8 @@ class TransactionBase:
         self.ratio_buffer = float(os.getenv('RATIO_BUFFER', .00035))
         self.bought_price = 0
 
-        time_731am = datetime.datetime.now().replace(hour=7, minute=31, second=0, microsecond=0)
-        self.time_eod = datetime.datetime.now().replace(hour=14, minute=59, second=0, microsecond=0)
+        time_731am = datetime.datetime.now().replace(hour=11, minute=10, second=0, microsecond=0)
+        self.time_eod = datetime.datetime.now().replace(hour=11, minute=50, second=0, microsecond=0)
         self.cancel_criteria = {
             'micro_minus_short': time_731am,
             'size': time_731am,

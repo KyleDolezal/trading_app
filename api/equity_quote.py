@@ -121,7 +121,6 @@ class EquityClient:
     def broadbased_down(self):
         if len(self.broadbased_history) < 2:
             return False
-        print(self.broadbased_history)
         return self.broadbased_history[-1] < statistics.mean(self.broadbased_history)
 
     def update_fixed_snapshot(self):
