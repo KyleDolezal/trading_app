@@ -87,11 +87,11 @@ class EquityClient:
         self.threading_history_values_update = threading.Thread(target=self.update_price_history_values)
         self.threading_diag = threading.Thread(target=self.show_diagnostic)
 
-        # if not self.test_mode:
+        if not self.test_mode:
         #     self.threading_fixed_update.start()
         #     self.threading_broadbased_update.start()
         #     self.threading_history_values_update.start()
-        #     self.threading_diag.start()
+            self.threading_diag.start()
    
     def bought_recently(self):
         now = datetime.datetime.now()
@@ -121,12 +121,8 @@ class EquityClient:
     def broadbased_down(self):
         if len(self.broadbased_history) < 2:
             return False
+        print(self.broadbased_history)
         return self.broadbased_history[-1] < statistics.mean(self.broadbased_history)
-    
-    def broadbased_down(self):
-        if len(self.broadbased_history) < 2:
-            return False
-        return self.broadbased_history[-1] <= statistics.mean(self.broadbased_history)
 
     def update_fixed_snapshot(self):
         while True:
