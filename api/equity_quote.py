@@ -77,7 +77,7 @@ class EquityClient:
             feed=Feed.RealTime,
             market=Market.Stocks
 	    )
-        self.streaming_client.subscribe("Q.{},Q.{}".format(self.target_symbol, self.inverse_target_symbol))
+        self.streaming_client.subscribe("A.{},A.{}".format(self.target_symbol, self.volatility_ticker))
 
         self.threading_update = threading.Thread(target=self.updates)
         self.threading_update.start()
@@ -87,11 +87,11 @@ class EquityClient:
         self.threading_history_values_update = threading.Thread(target=self.update_price_history_values)
         self.threading_diag = threading.Thread(target=self.show_diagnostic)
 
-        if not self.test_mode:
-            self.threading_fixed_update.start()
-            self.threading_broadbased_update.start()
-            self.threading_history_values_update.start()
-            self.threading_diag.start()
+        # if not self.test_mode:
+        #     self.threading_fixed_update.start()
+        #     self.threading_broadbased_update.start()
+        #     self.threading_history_values_update.start()
+        #     self.threading_diag.start()
    
     def bought_recently(self):
         now = datetime.datetime.now()
@@ -117,6 +117,11 @@ class EquityClient:
         if len(self.broadbased_history) < 2:
             return False
         return self.broadbased_history[-1] >= statistics.mean(self.broadbased_history)
+    
+    def broadbased_down(self):
+        if len(self.broadbased_history) < 2:
+            return False
+        return self.broadbased_history[-1] < statistics.mean(self.broadbased_history)
     
     def broadbased_down(self):
         if len(self.broadbased_history) < 2:
@@ -168,8 +173,8 @@ class EquityClient:
             return
         for m in msgs:
             if m.symbol == self.target_symbol:
-                self.price = m.bid_price
-                self.ask_price = m.ask_price
+                self.price = m.low
+                self.ask_price = m.high
             elif m.symbol == self.inverse_target_symbol:
                 self.inverse_price = m.bid_price
                 self.inverse_ask_price = m.ask_price
@@ -177,7 +182,7 @@ class EquityClient:
                 self.reference_price = m.low
                 self.update_reference_vol_history(m.average_size)
             elif m.symbol == self.volatility_ticker:
-                self.volatility_price = m.low
+                self.update_broadbased_history(m.high)
             elif m.symbol == self.broadbased_ticker:
                 self.broadbased_price = m.low
                 self.update_broadbased_vol_history(m.average_size)
