@@ -127,7 +127,8 @@ class Orchestrator():
         self.equity_bought_price = self.order_status.await_order_filled([order_id], buy_order=True)
         
         if self.equity_bought_price == None:
-            time.sleep(1.5)    
+            time.sleep(2)
+            self.equity_bought_price = self.order_status.await_order_filled([order_id], buy_order=True)
             if self.equity_bought_price == None:
                 self.transact_client.cancel(order_id)
                 time.sleep(1.5)
@@ -142,7 +143,7 @@ class Orchestrator():
 
         sell_order = None
 
-        self._populate_order_sell_ids(buy_id)
+        self._populate_order_sell_ids(order_id)
         
         self.record_transaction(source_price, 'buy', quantity, order_id)
         self.account_status.update_positions()
@@ -155,4 +156,4 @@ class Orchestrator():
         self.limit_id = order_id_int_ref + 1
         self.stop_id = self.limit_id + 1
         print("the buy id {}".format(buy_id))
-        print("the limit id {}".format(limit_id))
+        print("the limit id {}".format(self.limit_id))
