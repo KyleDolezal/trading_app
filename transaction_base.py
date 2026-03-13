@@ -28,7 +28,7 @@ class TransactionBase:
         self.limit_value = float(os.getenv('LIMIT_VALUE', 500))
         self.sales = []
         self.today829am = datetime.datetime.now().replace(hour=11, minute=0, second=45, microsecond=0)
-        self.today830am = datetime.datetime.now().replace(hour=11, minute=50, second=0, microsecond=0)
+        self.today830am = datetime.datetime.now().replace(hour=13, minute=50, second=0, microsecond=0)
         self.ema_diff = 0
         self.velocity_threshold = float(os.getenv('VELOCITY_THRESHOLD', 500))
         self.ema_diff_limit = float(os.getenv('EMA_DIFF_LIMIT', 2))

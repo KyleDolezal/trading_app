@@ -88,7 +88,7 @@ class EquityClient:
         self.threading_diag = threading.Thread(target=self.show_diagnostic)
 
         if not self.test_mode:
-        #     self.threading_fixed_update.start()
+            self.threading_fixed_update.start()
         #     self.threading_broadbased_update.start()
         #     self.threading_history_values_update.start()
             self.threading_diag.start()
@@ -128,6 +128,10 @@ class EquityClient:
             val = self.get_fixed_snapshot()
             if val != None:
                 self.fixed_snapshot = val['value']
+                self.check_fixed_snapshot()
+    
+    def check_fixed_snapshot(self):
+        return self.fixed_snapshot > -2 and self.fixed_snapshot < 28
 
     def update_broadbased_snapshot(self):
         while True:
@@ -314,7 +318,7 @@ class EquityClient:
     def get_fixed_snapshot(self):
         response = None
         try:
-            response = requests.get("https://api.massive.com/v1/indicators/rsi/{}?timespan=minute&adjusted=true&window=2&series_type=close&order=desc&limit=10&apiKey={}".format(self.fixed_income_ticker, self.api_key))                       
+            response = requests.get("https://api.massive.com/v1/indicators/rsi/{}?timespan=minute&adjusted=true&window=2&series_type=close&order=desc&limit=15&apiKey={}".format(self.fixed_income_ticker, self.api_key))                       
             return self.parse_rsi_snapshot(response.json())
         except(Exception) as e:
             self.logger.error("Problem requesting rsi information: {}".format(e))
