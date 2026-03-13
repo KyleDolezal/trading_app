@@ -54,19 +54,20 @@ class CurrencyClient:
         # self.streaming_client.subscribe("CAS.USD/{}".format(self.currency_ticker))
 
         self.threading_update = threading.Thread(target=self.updates)
-        self.threading_update.start()
+        # self.threading_update.start()
 
         thread_snap = threading.Thread(target=self.update_snapshot)
-        thread_snap.start()
+        # thread_snap.start()
     
         thread_longterm = threading.Thread(target=self.update_longterm)
-        thread_longterm.start()
+        # thread_longterm.start()
 
         thread_bounds = threading.Thread(target=self.update_bounds)
-        thread_bounds.start()
+        # thread_bounds.start()
 
     def updates(self):
-        self.streaming_client.run(self.update_price)
+        pass
+        # self.streaming_client.run(self.update_price)
 
     def bootstrapped(self):
         return len(self.short_term_history) >= (self.short_term_history_len - 1)

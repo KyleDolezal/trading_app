@@ -33,11 +33,12 @@ class TransactClient(ApiBase):
         return order
     
     def cancel(self, order_id):
-        return self.client.order_cancel(self.account_number, order_id)
+        return self.client.cancel_order(self.account_number, order_id)
     
     def buy(self, quantity, bounds_value=None, order_id_to_update=None):
         buy_price = round((bounds_value), 2)
         sell_price = buy_price + .01
+        sell_price = round(sell_price, 2)
 
         request_body_json = {}
     

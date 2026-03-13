@@ -39,7 +39,6 @@ class App:
 
         self.transaction_trigger = TransactionTrigger(logger = logger, currency_client = self.currency_client, target_symbol = os.getenv('TARGET_SYMBOL'), equity_client = self.equity_client)
         self.orchestrator = Orchestrator(os.getenv('TARGET_SYMBOL'), self.transaction_trigger, symbols, pg_adapter, logger = logger, equity_client = self.equity_client)
-
         self.inverse_transaction_trigger = InverseTransactionTrigger(logger = logger, currency_client = self.currency_client, target_symbol = os.getenv('INVERSE_TARGET_SYMBOL'), equity_client = self.equity_client)
 
         self.inverse_orchestrator = Orchestrator(os.getenv('INVERSE_TARGET_SYMBOL'), self.inverse_transaction_trigger, symbols, pg_adapter, logger = logger, equity_client = self.equity_client)
@@ -68,10 +67,10 @@ def main():
     thread_inverse = threading.Thread(target=app.inverse_orchestrate)
 
     thread_orch.start()
-    thread_inverse.start()
+    # thread_inverse.start()
 
     thread_orch.join()
-    thread_inverse.join()
+    # thread_inverse.join()
 
 if __name__ == "__main__":
     main()
