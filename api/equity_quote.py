@@ -95,7 +95,7 @@ class EquityClient:
    
     def bought_recently(self):
         now = datetime.datetime.now()
-        return (abs((self.lastbought - now).total_seconds()) < 20)
+        return (abs((self.lastbought - now).total_seconds()) < 45)
     
     def show_diagnostic(self):
         while True:
