@@ -1,25 +1,24 @@
-from dotenv import load_dotenv
-from orchestrate import Orchestrator
-from handle_exit import handle_exit
-from transaction_trigger import TransactionTrigger
-from inverse_transaction_trigger import InverseTransactionTrigger
-from api.equity_quote import EquityClient
+import datetime
 import logging
 import os
+import sys
 import threading
-logger = logging.getLogger(__name__)
-from datetime import datetime
-from polygon import WebSocketClient
-from polygon.websocket.models import WebSocketMessage, Feed, Market
-from typing import List
-from pg_adapter import PG_Adapter
-from api.currency_quote import CurrencyClient
-import datetime
 import time
-from api.index_quote import IndexClient
+
+logger = logging.getLogger(__name__)
+
 
 class App:
     def __init__(self):
+        # Keep live broker, streaming and database dependencies out of simulation.
+        from dotenv import load_dotenv
+        from api.currency_quote import CurrencyClient
+        from api.equity_quote import EquityClient
+        from inverse_transaction_trigger import InverseTransactionTrigger
+        from orchestrate import Orchestrator
+        from pg_adapter import PG_Adapter
+        from transaction_trigger import TransactionTrigger
+
         logging.basicConfig(filename='logs/app.log', level=logging.INFO, format='%(asctime)s %(levelname)-8s %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
         print("Welcome to the trading app. Hit \'q\' to quit.")
         load_dotenv()
@@ -79,5 +78,17 @@ def main():
     thread_orch.join()
     thread_inverse.join()
 
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 1:
+        # A rotation .env must never accidentally start the original live trader.
+        from dotenv import dotenv_values
+        from pathlib import Path
+
+        if "TRADING_MODE" in os.environ or "TRADING_MODE" in dotenv_values(
+                Path(__file__).with_name(".env")):
+            sys.exit("Rotation configured. Use python app.py rotation --help.")
+        main()
+    else:
+        from rotation_cli import run
+        run(sys.argv[1:])
