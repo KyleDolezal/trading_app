@@ -9,3 +9,4 @@ freezegun
 requests
 psycopg2-binary
 psycopg2
+exchange-calendars>=4.8,<5
