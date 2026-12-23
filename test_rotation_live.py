@@ -525,3 +525,108 @@ def test_schwab_auth_not_requested_in_scheduled_run(cfg, monkeypatch):
         schwab_client(LIVE, cfg.root)
     assert factory.call_args.kwargs["open_browser_for_auth"] is False
     assert factory.call_args.kwargs["call_on_auth"]("example") is None
+
+
+@pytest.fixture
+def live_check(cfg, monkeypatch):
+    settings = replace(Settings.load(LIVE), root=cfg.root)
+    client, _ = schwab_fixtures()
+    client.account_details.side_effect = None
+    client.account_details.return_value = response(balances())
+    monkeypatch.setattr(cli.Settings, "load", lambda env: settings)
+    monkeypatch.setattr(cli, "schwab_client", lambda *args, **kwargs: client)
+    monkeypatch.setattr(cli, "Massive", lambda settings: Market())
+    monkeypatch.setattr(cli, "check", lambda *args: check(*args, clock=lambda: AT))
+    monkeypatch.setattr("rotation_live.engine.time.sleep", lambda _: None)
+    yield client
+    client.place_order.assert_not_called()
+    client.cancel_order.assert_not_called()
+    with journal(settings) as log:
+        assert log.last() == {}
+
+
+def test_check_retries_transient_read_once_and_rechecks_orders(live_check, capsys):
+    live_check.account_details.side_effect = [
+        requests.ConnectionError("private-url"), response(balances())]
+    run(["rotation", "check"])
+    assert live_check.account_orders.call_count == live_check.account_details.call_count == 2
+    output = capsys.readouterr()
+    assert "Schwab balances and positions" in output.err and "Retrying" in output.err
+    assert "private-url" not in output.err
+    assert "Read-only check" in output.out
+
+
+@pytest.mark.parametrize("error, reason, attempts", [
+    (requests.ConnectionError, "connection error", 2),
+    (requests.ReadTimeout, "timed out", 2),
+    (requests.exceptions.SSLError, "TLS", 1),
+    (requests.exceptions.ProxyError, "proxy", 1),
+])
+def test_check_reports_sanitized_schwab_failure(live_check, capsys, error, reason, attempts):
+    live_check.account_orders.side_effect = error("private-url-with-account-id")
+    with pytest.raises(SystemExit) as exc:
+        run(["rotation", "check"])
+    assert exc.value.code == 1
+    assert live_check.account_orders.call_count == attempts
+    live_check.account_details.assert_not_called()
+    message = capsys.readouterr().err
+    assert "Schwab order history" in message and reason in message
+    assert "did not place or cancel" in message
+    assert "outstanding" not in message and "private-url" not in message
+
+
+def test_check_reports_nested_dns_failure_without_request_url(live_check, capsys):
+    import socket
+    from urllib3.exceptions import MaxRetryError, NameResolutionError
+
+    reason = NameResolutionError("private-host", None, socket.gaierror())
+    live_check.account_orders.side_effect = requests.ConnectionError(
+        MaxRetryError(None, "private-url", reason))
+    with pytest.raises(SystemExit):
+        run(["rotation", "check"])
+    message = capsys.readouterr().err
+    assert "DNS" in message and "private" not in message
+    live_check.account_orders.assert_called_once()
+
+
+def test_check_auth_failure_does_not_retry_or_warn_about_orders(live_check, capsys):
+    live_check.account_orders.return_value = response(code=401)
+    with pytest.raises(SystemExit):
+        run(["rotation", "check"])
+    live_check.account_orders.assert_called_once()
+    message = capsys.readouterr().err
+    assert "Schwab order history returned HTTP 401" in message
+    assert "outstanding" not in message
+
+
+def test_check_distinguishes_session_failure_from_account_reads(live_check, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "schwab_client", Mock(side_effect=ConnectionError("private-token")))
+    with pytest.raises(SystemExit):
+        run(["rotation", "check"])
+    live_check.account_orders.assert_not_called()
+    message = capsys.readouterr().err
+    assert "Schwab session setup" in message and "private-token" not in message
+
+
+def test_check_distinguishes_massive_and_does_not_repeat_broker_reads(
+        cfg, live_check, monkeypatch, capsys):
+    http = Mock()
+    http.get.side_effect = requests.ConnectionError("private-api-key")
+    monkeypatch.setattr(cli, "Massive", lambda settings: Massive(cfg, http))
+    with pytest.raises(SystemExit):
+        run(["rotation", "check"])
+    live_check.account_orders.assert_called_once()
+    http.get.assert_called_once()
+    message = capsys.readouterr().err
+    assert "Massive X:BTCUSD minute bars" in message
+    assert "private-api-key" not in message and "outstanding" not in message
+
+
+def test_failure_during_armed_run_still_warns_and_does_not_retry(monkeypatch, capsys):
+    fake = Mock(side_effect=requests.ConnectionError("secret"))
+    monkeypatch.setattr(cli, "dispatch", fake)
+    with pytest.raises(SystemExit):
+        run(["rotation", "run", "--execute-live"])
+    fake.assert_called_once()
+    message = capsys.readouterr().err
+    assert "outstanding Schwab orders" in message and "secret" not in message

@@ -10,6 +10,7 @@ from .broker import Schwab, schwab_client
 from .data import Massive, now
 from .engine import check, paper_account, run_day, scheduled_day
 from .journal import journal
+from .network import read
 from .settings import Halt, Settings
 
 
@@ -29,7 +30,8 @@ def dispatch(args, env):
     print(f"Rotation | {settings.mode} | {args.mode}", flush=True)
     with journal(settings) as log, ExitStack() as resources:
         def live_broker(interactive=False):
-            client = schwab_client(env, settings.root, interactive=interactive)
+            client = read("Schwab session setup", schwab_client, env, settings.root,
+                          interactive=interactive)
             resources.callback(client.close)
             return Schwab(client, settings.account, now)
 
@@ -61,10 +63,14 @@ def execute(args, parser):
         env = {**dotenv_values(Path(__file__).resolve().parents[1] / ".env"), **os.environ}
         dispatch(args, env)
     except Halt as exc:
-        note = (" Check Schwab for outstanding orders." if args.mode == "run"
-                and args.execute_live else "")
-        parser.exit(1, f"Stopped. {exc}{note}\n")
+        message = str(exc)
     except Exception as exc:
         # Avoid leaking response bodies, credentials or account URLs in cron output.
-        parser.exit(1, f"Stopped ({type(exc).__name__}). Check data, credentials and the "
-                       "journal. Inspect any outstanding Schwab orders immediately.\n")
+        message = f"Unexpected {type(exc).__name__}. Check data, credentials and the journal."
+    else:
+        return
+    if args.mode == "run" and args.execute_live:
+        message += " Inspect any outstanding Schwab orders immediately."
+    elif args.mode == "check":
+        message += " This check did not place or cancel any orders."
+    parser.exit(1, f"Stopped. {message}\n")

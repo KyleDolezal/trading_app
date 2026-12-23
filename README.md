@@ -70,6 +70,22 @@ another host or use the legacy trader on the same account.
 3. Run `python app.py rotation check` in production mode. Verify balances and every quote. Start without pre-existing holdings in the three funds. An existing holding, unexpected fill, split or fractional reinvestment can cause reconciliation to stop. The runner cannot adopt outside positions.
 4. Only when ready to submit real orders, run `python app.py rotation run --execute-live` at 8:26 a.m. Chicago time. Both the exact flag and production mode are required each time. The command does not schedule itself or close the portfolio at the end of the day.
 
+### Troubleshooting a failed check
+
+`python app.py rotation check` cannot submit or cancel an order. In production
+it first opens a Schwab session and reads order history, balances and positions.
+It then reads Massive crypto bars and ETF quotes. A transient Schwab account
+read failure gets one additional snapshot attempt during `check` only. This
+does not retry order placement. A failed check exits with a nonzero status.
+
+- For a connection error, check network access to the named provider. Retry the read-only check before changing credentials. A connection error alone does not establish an authorization failure.
+- For a Schwab authorization error, verify the configured account hash and run `python app.py rotation authorize` interactively if required.
+- To isolate Massive on Linux or macOS, run `TRADING_MODE=paper python app.py rotation check`. This overrides the mode for that command alone. A passing paper check does not verify Schwab.
+
+Wait for the production check to succeed before attempting live execution.
+When requesting help, share only the sanitized error line. Keep account
+balances, keys, tokens and OAuth callback URLs private.
+
 ### How daily execution works
 
 - The runner accepts starts from 08:25:05 until just before 08:35 Chicago time. It skips weekends, holidays and early closes. It fetches the completed 08:24 one-minute bars for `X:BTCUSD` and `X:ETHUSD` from Massive. The first run fetches 50 prior full sessions. Later runs cache history and replay any missed decisions without submitting historical orders. The first signal starts neutral. A missing bar stops the run.

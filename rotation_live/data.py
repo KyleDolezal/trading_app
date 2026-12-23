@@ -9,6 +9,7 @@ import exchange_calendars as xc
 import requests
 
 from rotation import COST_BPS, LOOKBACK, Snapshot
+from .network import read_json
 from .settings import CENT, Halt, decimal
 
 CT = ZoneInfo("America/Chicago")
@@ -73,19 +74,12 @@ class Massive:
         self.settings = settings
         self.http = http or requests.Session()
 
-    def get(self, path, key, **params):
-        try:
-            response = self.http.get(
-                "https://api.massive.com" + path,
-                headers={"Authorization": f"Bearer {key}"}, params=params,
-                timeout=(3, 12), allow_redirects=False)
-            if response.status_code != 200:
-                raise Halt(f"Massive HTTP {response.status_code}. Check plan and credentials.")
-            data = response.json()
-        except (requests.RequestException, ValueError):
-            raise Halt("Massive request failed or returned invalid JSON") from None
+    def get(self, operation, path, key, **params):
+        data = read_json(operation, self.http.get, "https://api.massive.com" + path,
+                         headers={"Authorization": f"Bearer {key}"}, params=params,
+                         timeout=(3, 12), allow_redirects=False)
         if not isinstance(data, dict) or data.get("status") != "OK":
-            raise Halt("Massive did not return an OK response")
+            raise Halt(f"{operation} did not return an OK response")
         return data
 
     def _closes(self, ticker, days):
@@ -95,7 +89,8 @@ class Massive:
         start, end = min(expected), max(expected) + 59999
         while start <= end:
             stop = min(start + 28 * 86400000 - 1, end)
-            data = self.get(f"/v2/aggs/ticker/{ticker}/range/1/minute/{start}/{stop}",
+            data = self.get(f"Massive {ticker} minute bars",
+                            f"/v2/aggs/ticker/{ticker}/range/1/minute/{start}/{stop}",
                             self.settings.crypto_key, sort="asc", limit=50000)
             if data.get("ticker") != ticker or data.get("next_url"):
                 raise Halt(f"Unexpected or truncated {ticker} response")
@@ -126,7 +121,8 @@ class Massive:
     def quote(self, symbol):
         if symbol not in COST_BPS:
             raise Halt("Unmanaged symbol")
-        row = self.get(f"/v2/last/nbbo/{symbol}", self.settings.stocks_key)["results"]
+        row = self.get(f"Massive {symbol} quote", f"/v2/last/nbbo/{symbol}",
+                       self.settings.stocks_key)["results"]
         bid = decimal(row["p"], "bid")
         ask = decimal(row["P"], "ask")
         if (row.get("T") != symbol or not 1 <= bid <= ask

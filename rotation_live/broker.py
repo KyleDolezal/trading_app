@@ -7,6 +7,7 @@ import logging
 import time
 
 from rotation import COST_BPS
+from .network import read_json
 from .settings import Halt, ZERO, decimal, required
 
 TERMINAL = {"FILLED", "CANCELED", "REJECTED", "EXPIRED", "REPLACED"}
@@ -82,12 +83,6 @@ def schwab_client(env, root, interactive=False):
     return client
 
 
-def response_json(response):
-    if response.status_code != 200:
-        raise Halt(f"Schwab HTTP {response.status_code}. Verify authorization and account.")
-    return response.json()
-
-
 def parse_account(data):
     account = data["securitiesAccount"]
     if account.get("isClosingOnlyRestricted") or account.get("pfcbFlag"):
@@ -145,8 +140,8 @@ class Schwab:
 
     def orders(self):
         end = self.clock()
-        rows = response_json(self.client.account_orders(
-            self.account, end - timedelta(days=364), end, maxResults=3000))
+        rows = read_json("Schwab order history", self.client.account_orders,
+                         self.account, end - timedelta(days=364), end, maxResults=3000)
         if not isinstance(rows, list) or len(rows) >= 3000:
             raise Halt("Incomplete Schwab order history")
         return rows
@@ -156,11 +151,11 @@ class Schwab:
         for order in rows:
             check_order_tree(order)
         self.known = {str(item["orderId"]) for item in rows}
-        return parse_account(response_json(
-            self.client.account_details(self.account, fields="positions")))
+        return parse_account(read_json("Schwab balances and positions",
+                                       self.client.account_details, self.account, fields="positions"))
 
     def _details(self, order_id, order):
-        row = response_json(self.client.order_details(self.account, order_id))
+        row = read_json("Schwab order status", self.client.order_details, self.account, order_id)
         if str(row["orderId"]) != order_id or not matches(row, order):
             raise Halt("Order details differ from the submitted order")
         return row

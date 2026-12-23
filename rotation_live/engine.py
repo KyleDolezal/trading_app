@@ -2,11 +2,13 @@
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+import sys
 import time
 
 from rotation import COST_BPS, LOOKBACK, Regime, allocation, signals
 from .broker import Order, Paper
 from .data import CT, OPEN, READY, STOP, check_window, now, sessions
+from .network import TransientReadError
 from .settings import Halt, ZERO, decimal
 
 
@@ -53,7 +55,14 @@ def check(settings, state, market, broker, clock=now):
     instant = clock()
     day = instant.date() if instant.time() >= READY else instant.date() - timedelta(days=1)
     day = sessions(day)[-1]
-    account = broker.snapshot()
+    try:
+        account = broker.snapshot()
+    except TransientReadError as exc:
+        # Only the read-only check gets a second snapshot. Recheck orders as
+        # well as balances so we never combine results from separate attempts.
+        print(f"{exc} Retrying the read-only account check once.", file=sys.stderr, flush=True)
+        time.sleep(1)
+        account = broker.snapshot()
     validate_positions(account, state.get("shares", {}))
     print(f"Managed shares {account.shares} | cash available after reserve "
           f"{account.spendable(settings.reserve):.2f} | rotation cap {settings.cap:.2f}")
