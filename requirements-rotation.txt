@@ -1,0 +1,5 @@
+# Tested on Python 3.12. No dependency on the legacy app or its database.
+exchange-calendars==4.13.4
+python-dotenv==1.0.1
+requests==2.34.2
+schwabdev==4.0.0

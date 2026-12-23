@@ -49,12 +49,12 @@ class Signal:
     relative_change: float
 
 
-def signals(history: Sequence[Snapshot]) -> list[Signal]:
+def signals(history: Sequence[Snapshot], initial_regime: Regime = Regime.NEUTRAL) -> list[Signal]:
     """Use only previous sessions for the means, and today's completed 08:25 CT prices."""
     if len(history) <= LOOKBACK:
         raise ValueError("Need at least 50 prior sessions plus a decision session")
     result = []
-    previous = Regime.NEUTRAL
+    previous = initial_regime
     for i, today in enumerate(history):
         if i and today.day <= history[i - 1].day:
             raise ValueError("Sessions must be unique and in increasing order")

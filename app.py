@@ -81,6 +81,13 @@ def main():
 
 if __name__ == "__main__":
     if len(sys.argv) == 1:
+        # A rotation .env must never accidentally start the original live trader.
+        from dotenv import dotenv_values
+        from pathlib import Path
+
+        if "TRADING_MODE" in os.environ or "TRADING_MODE" in dotenv_values(
+                Path(__file__).with_name(".env")):
+            sys.exit("Rotation configured. Use python app.py rotation --help.")
         main()
     else:
         from rotation_cli import run

@@ -1,43 +1,107 @@
 # Trading app
 
-## Choose the mode before starting
+## Choose a rotation command
 
-| Command | What happens |
+| Command | Effect |
 | --- | --- |
-| `python app.py rotation backtest examples/rotation.csv` | Replay the sample offline with simulated positions and fills. |
-| `python app.py rotation signal examples/rotation.csv` | Show the allocation for the last date in the file. |
-| `python app.py --help` | Show the offline command options. |
-| `python app.py` | **Live trading.** The existing broker workflow can place real orders. |
+| `python app.py rotation backtest examples/rotation.csv` | Offline replay. No credentials. |
+| `python app.py rotation signal examples/rotation.csv` | Offline signal for the last date in the file. |
+| `python app.py rotation check` | Read Massive and inspect the selected account. Never submit an order. |
+| `python app.py rotation run` | Process one session with paper fills. Requires paper mode. |
+| `python app.py rotation authorize` | Interactive Schwab authorization in production mode. No orders. |
+| `python app.py rotation run --execute-live` | **Can place real orders.** Requires production mode and an explicit cap and reserve. |
 
-The rotation strategy is simulation-only. Both rotation commands read local
-files without connecting to Schwab, Polygon or PostgreSQL. Neither command
-fetches live data, schedules future runs or updates a brokerage account.
-Running the app without arguments starts the original trading strategy.
+Use `python app.py rotation --help` for all commands. Avoid running `python app.py`
+by itself. With no `TRADING_MODE` setting it starts the separate **legacy live
+trader**. With that setting present it stops and directs you to rotation help.
 
-**No `.env` file or API keys are needed for rotation.** The simulation settings
-are command-line options. There is no `PROD` or `TEST_MODE` environment switch.
+## Start with paper trading
 
-[.env.example](.env.example) documents the separate live app's inputs.
-It contains no credentials or recommended trading thresholds. Keep your own
-account hash, API keys and PostgreSQL credentials in the ignored local `.env`.
-The live path also needs a compatible `schwabdev` installation, an existing
-`logs/` directory and the database migrations. Verify compatibility before
-live use. For example, this repository calls `order_place` and `order_cancel`,
-which are absent in `schwabdev` 4.0.0.
+Use Python 3.12 in a dedicated environment. From the repository root on Linux
+or macOS, run
 
-### How the original live app sizes trades
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-rotation.txt
+```
 
-The existing Polygon client requests real-time stock and forex data using
-`EQUITY_API_KEY` and `CURRENCY_API_KEY`. Verify that your
-[Massive](https://massive.com/blog/polygon-is-now-massive) plan covers both
-feeds. The live trader does not fetch BTC and ETH for the rotation strategy.
+Create a local `.env` next to `app.py`. Merge these entries into any existing
+file and supply your own key. Exported variables take precedence. See
+[.env.example](.env.example) for the complete list.
 
-For each purchase, [AccountStatus](api/account_status.py) takes the smaller of
-Schwab's day-trading buying power and its cash balance less `CASH_TO_SAVE`
-(the reserve is truncated to whole dollars). It divides that amount by the
-symbol's bid and rounds to the nearest whole share. `NUM_CLIENTS` is parsed
-but does not divide the budget. There is no fixed per-trade dollar limit.
-Rounding up and a fill above the bid can both reduce the intended reserve.
+```dotenv
+TRADING_MODE=paper
+MASSIVE_API_KEY=
+PAPER_INITIAL_CASH=10000
+MAX_TRADE_AMOUNT=10000
+CASH_TO_SAVE=0
+INVERSE_WEIGHT=0.25
+```
+
+These amounts illustrate paper trading. Choose your own limits before enabling
+production. Instead of a single `MASSIVE_API_KEY`, you can leave it blank
+and set both `CURRENCY_API_KEY` and `EQUITY_API_KEY`. The common key takes
+priority. Verify plan access to real-time [crypto minute bars](https://massive.com/docs/rest/crypto/aggregates/custom-bars)
+and [US stock NBBO quotes](https://massive.com/docs/rest/stocks/trades-quotes/last-quote).
+No PostgreSQL or Schwab access is needed in paper mode.
+
+1. Run `python app.py rotation check`. Review prices, timestamps, the signal and available cash. Outside the order window this checks connectivity and prints the latest quotes, which may be from a prior session.
+2. On a full NYSE day, run `python app.py rotation run` at **8:26 a.m. Chicago time**. The process waits for the open, carries out one decision and exits. No scheduler is installed.
+3. Review the console and local journal. Paper fills occur at the submitted limit. Paper cash and whole shares carry forward across sessions. `PAPER_INITIAL_CASH` only initializes a new book. The paper model omits distributions, splits, fees, slippage beyond the limit and partial fills.
+
+A weekday cron example for a host whose scheduler uses America/Chicago follows.
+Replace the directory with your own absolute path. Monitor nonzero exits and
+missed runs. Run on one host under one OS user with an accurate clock.
+
+```cron
+26 8 * * 1-5 cd /path/to/trading_app && .venv/bin/python app.py rotation run
+```
+
+## Enabling Schwab execution
+
+**Real orders have financial consequences.** Test the paper workflow, disable
+any paper schedule before switching modes and use an account where this runner
+has exclusive control of ETHA, SETH and SGOV. Do not run a second copy on
+another host or use the legacy trader on the same account.
+
+1. Set `TRADING_MODE=production`. Set `MAX_TRADE_AMOUNT` to a positive dollar cap and `CASH_TO_SAVE` to a nonnegative dollar reserve. Both settings are mandatory and accept cents. Retain the Massive setup. Set `APP_KEY`, `APP_SECRET` and `ACCOUNT_NUMBER` to your Schwab developer credentials and account **hash**. Use the registered `SCHWAB_CALLBACK_URL` (default `https://127.0.0.1`).
+2. Run `python app.py rotation authorize` interactively on the runner. Complete [Schwabdev's OAuth flow](https://github.com/tylerebowers/Schwabdev) privately. The runner uses a dedicated token database. Repeat authorization when prompted by a failed credential check. Unattended runs never open a browser or wait for input.
+3. Run `python app.py rotation check` in production mode. Verify balances and every quote. Start without pre-existing holdings in the three funds. An existing holding, unexpected fill, split or fractional reinvestment can cause reconciliation to stop. The runner cannot adopt outside positions.
+4. Only when ready to submit real orders, run `python app.py rotation run --execute-live` at 8:26 a.m. Chicago time. Both the exact flag and production mode are required each time. The command does not schedule itself or close the portfolio at the end of the day.
+
+### How daily execution works
+
+- The runner accepts starts from 08:25:05 until just before 08:35 Chicago time. It skips weekends, holidays and early closes. It fetches the completed 08:24 one-minute bars for `X:BTCUSD` and `X:ETHUSD` from Massive. The first run fetches 50 prior full sessions. Later runs cache history and replay any missed decisions without submitting historical orders. The first signal starts neutral. A missing bar stops the run.
+- Orders use fresh regular-session quotes from 08:30 until just before 08:35. The runner rejects pre-open, future, crossed or more than 10-second-old quotes and spreads over 50 basis points. It uses regular-session DAY limit orders at the bid for sales and ask for purchases, rounded outward to cents. This cannot guarantee auction prices or fills.
+- At a change of allocation, the dollar budget is the smaller of the cap and the value of managed holdings at the bid plus available cash after the reserve, subject to broker capacity. Cash accounts use cash available for trading. Margin accounts also use non-marginable funds and day-trading buying power when reported. The runner never sizes a purchase using borrowed buying power alone. It floors each share count, keeps overlapping holdings, sells excess first and verifies fills and new positions before proceeding. Uninvested cash can remain. If the broker has not credited proceeds, purchases may stop.
+- `MAX_TRADE_AMOUNT` applies across all legs at entry or rotation. The cap and reserve apply to sizing before fees. Market appreciation can increase exposure. Changing the cap or reserve alone does not resize an unchanged allocation. The runner leaves unrelated holdings alone. Any active account order, restricted account, unsupported managed position, or truncated order history (3,000 orders over 364 days) stops execution.
+- Offline simulation uses fractional shares and opening prices. The live feed uses USD pairs, which can differ from historical USDT pairs. Paper and broker results will differ from historical returns.
+
+### Monitoring, shutdown and recovery
+
+The account-bound production journal, paper journal and Schwab tokens are
+separate SQLite files under `~/.local/state/trading_app/rotation/`. Protect
+that directory and the local `.env` as private credentials. Use persistent
+local storage. A single-run lock excludes concurrent processes with the same
+journal. A completed session will not run twice. Never delete the production
+journal to clear an error.
+
+- Create the file `~/.local/state/trading_app/rotation/STOP` to block new orders. Remove it to allow future runs. This does **not** cancel open orders or liquidate holdings. Use Schwab directly for urgent intervention.
+- Each real order intent is committed before submission. The runner checks the order ID, symbol, side, limit, quantity, terminal status and reconciled positions. After 15 seconds of polling it requests cancellation of a still-working order and checks for confirmation. Network delays can extend that time. A crash, timeout or unconfirmed cancellation can leave an order active for the session.
+- On a failure, immediately inspect Schwab's open orders, executions and holdings. The journal blocks automatic retries after an unresolved intent, rejection or partial fill. For recent events run `sqlite3 ~/.local/state/trading_app/rotation/production.sqlite3 'SELECT created_utc,kind,detail FROM events ORDER BY rowid DESC LIMIT 6'` after the runner exits.
+- Resolve outstanding orders in Schwab. When the managed quantities exactly match the prior completed book, use `python app.py rotation recover --confirm-previous`. If all three positions are zero, use `python app.py rotation recover --confirm-flat`. Both verify broker state, send no trades and pause through the current Chicago date. Other discrepancies require manual review. Run `rotation check` again before resuming.
+
+### Verification
+
+```sh
+python -m pip install pytest
+python -m pytest -q test_rotation.py test_rotation_live.py
+```
+
+The tests use mocked market and brokerage responses, including the installed
+SDK's request methods. They do not establish account permissions or verify
+real fills.
 
 ## Try a replay
 
@@ -114,9 +178,23 @@ holdings, fees, account value and drawdown from the running peak. Returns
 cover the full period. The model excludes taxes, liquidity constraints and
 intraday drawdowns. Opening prices do not guarantee fills.
 
-Run the rotation tests without broker credentials.
+## Original live app
 
-```sh
-python -m pip install pytest
-python -m pytest -q test_rotation.py
-```
+The original workflow is separate. It needs its own compatible Schwab client,
+a logs directory and PostgreSQL migrations. Its `order_place` and `order_cancel`
+methods are absent in the rotation environment's `schwabdev` 4.0.0. Keep the
+legacy environment separate.
+
+### How the original live app sizes trades
+
+The existing Polygon client requests real-time stock and forex data using
+`EQUITY_API_KEY` and `CURRENCY_API_KEY`. Verify that your
+[Massive](https://massive.com/blog/polygon-is-now-massive) plan covers both
+feeds. The live trader does not fetch BTC and ETH for the rotation strategy.
+
+For each purchase, [AccountStatus](api/account_status.py) takes the smaller of
+Schwab's day-trading buying power and its cash balance less `CASH_TO_SAVE`
+(the reserve is truncated to whole dollars). It divides that amount by the
+symbol's bid and rounds to the nearest whole share. `NUM_CLIENTS` is parsed
+but does not divide the budget. There is no fixed per-trade dollar limit.
+Rounding up and a fill above the bid can both reduce the intended reserve.

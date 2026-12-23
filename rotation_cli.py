@@ -1,4 +1,4 @@
-"""CSV input and reporting for offline crypto ETF rotation tests."""
+"""Rotation commands. CSV workflows never load network or broker clients."""
 
 import argparse
 import csv
@@ -75,23 +75,36 @@ def write_ledger(path, marks):
 
 def run(argv):
     parser = argparse.ArgumentParser(
-        description="Offline ETF rotation simulation. No orders are placed.",
-        epilog="Warning: running app.py without arguments starts the existing live trader.",
-    )
+        description="ETF rotation. The default mode for rotation run is paper.",
+        epilog="With no arguments and no TRADING_MODE the original app can place real orders.")
     parser.add_argument("strategy", choices=["rotation"])
-    parser.add_argument("mode", choices=["signal", "backtest"])
-    parser.add_argument("history", type=Path, help="One 08:25 Chicago snapshot per full session")
-    parser.add_argument("--inverse-weight", type=float, default=0.25,
-                        help="Fraction allocated to SETH in a bear regime (default 0.25)")
-    parser.add_argument("--initial-cash", type=float, default=10000)
-    parser.add_argument("--cost-multiplier", type=float, default=1.0)
-    parser.add_argument("--ledger", type=Path, help="New CSV for daily portfolio marks")
+    commands = parser.add_subparsers(dest="mode", required=True)
+    for name, summary in [("signal", "Show the latest CSV signal offline"),
+                          ("backtest", "Replay a CSV offline")]:
+        offline = commands.add_parser(name, help=summary, allow_abbrev=False)
+        offline.add_argument("history", type=Path, help="One 08:25 Chicago snapshot per session")
+        offline.add_argument("--inverse-weight", type=float, default=0.25)
+        if name == "backtest":
+            offline.add_argument("--initial-cash", type=float, default=10000)
+            offline.add_argument("--cost-multiplier", type=float, default=1.0)
+            offline.add_argument("--ledger", type=Path, help="New CSV for daily portfolio marks")
+    daily = commands.add_parser("run", help="Process one full session", allow_abbrev=False)
+    daily.add_argument("--execute-live", action="store_true",
+                       help="Allow real orders only with TRADING_MODE=production")
+    commands.add_parser("check", help="Read market data and verify the account without ordering")
+    commands.add_parser("authorize", help="Interactive Schwab login without ordering")
+    recover = commands.add_parser("recover", help="Verify positions after an execution halt",
+                                  allow_abbrev=False)
+    choice = recover.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--confirm-flat", action="store_true")
+    choice.add_argument("--confirm-previous", action="store_true")
     args = parser.parse_args(argv)
+    if args.mode not in ("signal", "backtest"):
+        from rotation_live.cli import execute
+        return execute(args, parser)
     try:
         decisions, opens = read_history(args.history, args.mode == "backtest")
         if args.mode == "signal":
-            if args.ledger:
-                parser.error("--ledger requires backtest mode")
             latest = decisions[-1]
             target = allocation(latest.regime, args.inverse_weight)
             print(f"Simulation | {latest.snapshot.day} 08:25 CT | {latest.regime.value}")
