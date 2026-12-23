@@ -1,7 +1,7 @@
 """One daily decision. Only the explicitly armed production runner may submit orders."""
 
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING
 import sys
 import time
 
@@ -9,7 +9,11 @@ from rotation import COST_BPS, LOOKBACK, Regime, allocation, signals
 from .broker import Order, Paper
 from .data import CT, OPEN, READY, STOP, check_window, now, sessions
 from .network import TransientReadError
-from .settings import Halt, ZERO, decimal
+from .settings import CENT, Halt, ZERO, decimal
+
+
+class InsufficientEntryCapital(Halt):
+    """Initial size check only, before any order intent or submission."""
 
 
 def validate_positions(account, expected):
@@ -42,6 +46,38 @@ def targets(regime, weight):
     return {k: Decimal(str(v)) for k, v in allocation(regime, weight).items() if v}
 
 
+def holding_target(state, weights):
+    return {s: decimal(w, "stored weight") for s, w in state.get("weights", {}).items()} == weights
+
+
+def size_rotation(settings, book, weights, quotes, *, preview=False):
+    """Use identical entry limits in the read-only check and before the first trade."""
+    owned = sum((quotes[s].limit("SELL") * n for s, n in book.shares.items()), ZERO)
+    limits = {
+        "MAX_TRADE_AMOUNT": settings.cap,
+        "cash balance after CASH_TO_SAVE": owned + (book.cash - settings.reserve),
+        book.capacity_source: owned + book.capacity,
+    }
+    binding = min(limits.values())
+    budget = max(ZERO, binding)
+    sources = " and ".join(name for name, value in limits.items() if value == binding)
+    prices = {s: quotes[s].limit("BUY") for s in weights}
+    desired = {s: int(budget * w // prices[s]) for s, w in weights.items()}
+    minimum = max(prices[s] / w for s, w in weights.items()).quantize(CENT, rounding=ROUND_CEILING)
+    if preview:
+        print(f"Estimated rotation budget ${budget:.2f} | limited by {sources} | "
+              f"minimum for these weights ${minimum:.2f}")
+        for s, w in weights.items():
+            print(f"{s} {w:.2%} | allocation ${budget * w:.2f} | "
+                  f"buy limit ${prices[s]:.2f} | target shares {desired[s]}")
+    missing = [s for s, qty in desired.items() if qty < 1]
+    if missing:
+        raise InsufficientEntryCapital(
+            f"Insufficient capital for {', '.join(missing)}. At these quotes the target "
+            f"weights require a total budget of at least ${minimum:.2f}. Limited by {sources}.")
+    return budget, desired
+
+
 def describe(signal, weights):
     print(f"{signal.snapshot.day} 08:25 CT | {signal.regime.value} | "
           + ", ".join(f"{value:.2%} {symbol}" for symbol, value in weights.items()))
@@ -64,17 +100,27 @@ def check(settings, state, market, broker, clock=now):
         time.sleep(1)
         account = broker.snapshot()
     validate_positions(account, state.get("shares", {}))
-    print(f"Managed shares {account.shares} | cash available after reserve "
-          f"{account.spendable(settings.reserve):.2f} | rotation cap {settings.cap:.2f}")
+    print(f"Managed shares {account.shares} | spendable cash after limits "
+          f"${account.spendable(settings.reserve):.2f} | MAX_TRADE_AMOUNT ${settings.cap:.2f}")
+    print(f"CASH_TO_SAVE ${settings.reserve:.2f} | "
+          f"cash minus reserve ${account.cash - settings.reserve:.2f} | "
+          f"{account.capacity_source} ${account.capacity:.2f}")
     signal, _ = signal_for(market, day, state)
-    describe(signal, targets(signal.regime, settings.weight))
+    weights = targets(signal.regime, settings.weight)
+    describe(signal, weights)
+    quotes = {}
     for symbol in COST_BPS:
         quote = market.quote(symbol)
+        quotes[symbol] = quote
         instant = clock()
         if day == instant.date() and OPEN <= instant.time() < STOP:
             quote.validate(instant)
         print(f"{symbol} bid {quote.bid} ask {quote.ask} at {quote.stamp.isoformat()}")
     print("Read-only check. Quote freshness is enforced during the order window.")
+    if holding_target(state, weights):
+        print("Unchanged allocation. No new shares needed.")
+    else:
+        size_rotation(settings, account, weights, quotes, preview=True)
 
 
 def rotate(settings, day, broker, market, log, book, weights, clock, sleep):
@@ -124,11 +170,7 @@ def rotate(settings, day, broker, market, log, book, weights, clock, sleep):
     quotes = {symbol: fresh_quote(symbol) for symbol in symbols}
     for quote in quotes.values():
         quote.validate(clock())
-    owned = sum((quotes[s].limit("SELL") * n for s, n in book.shares.items()), ZERO)
-    budget = min(settings.cap, owned + min(book.cash - settings.reserve, book.capacity))
-    desired = {s: int(budget * w // quotes[s].limit("BUY")) for s, w in weights.items()}
-    if budget <= 0 or min(desired.values()) < 1:
-        raise Halt("Insufficient capital for one whole share of every target ETF")
+    budget, desired = size_rotation(settings, book, weights, quotes)
     for s, qty in sorted(book.shares.items()):
         excess = qty - desired.get(s, 0)
         if excess > 0:
@@ -175,7 +217,7 @@ def run_day(settings, day, state, market, broker, log, clock=now, sleep=time.sle
     check_window(day, clock())
     book = broker.snapshot()
     validate_positions(book, state.get("shares", {}))
-    if {s: decimal(w, "stored weight") for s, w in state.get("weights", {}).items()} == weights:
+    if holding_target(state, weights):
         print("Hold existing shares. No daily rebalancing.")
     else:
         book = rotate(settings, day, broker, market, log, book, weights, clock, sleep)

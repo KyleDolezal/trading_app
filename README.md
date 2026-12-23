@@ -82,6 +82,24 @@ does not retry order placement. A failed check exits with a nonzero status.
 - For a Schwab authorization error, verify the configured account hash and run `python app.py rotation authorize` interactively if required.
 - To isolate Massive on Linux or macOS, run `TRADING_MODE=paper python app.py rotation check`. This overrides the mode for that command alone. A passing paper check does not verify Schwab.
 
+### When the budget is too small
+
+The read-only check reports the effective reserve and cap, cash less the
+reserve, the limiting account field and the estimated target share counts.
+Keep this output private. `MAX_TRADE_AMOUNT` sets a ceiling. Raising it
+cannot free cash held back by the reserve or increase broker capacity.
+For a cash account, the app uses `cashAvailableForTrading`. For a margin
+account, it uses the lower of `availableFundsNonMarginableTrade` and
+`dayTradingBuyingPower` when the latter is present. A reported zero counts.
+Verify the field in Schwab and the effective settings before changing anything.
+
+At an allocation change, the minimum budget for each ETF is its buy limit
+divided by its target weight. The largest of these amounts, rounded up to
+the cent, is the minimum total budget. A failed initial size check stops
+before any sale or purchase. Unchanged holdings need no new entry budget.
+The live run repeats the calculation with fresh quotes. A later failure
+can leave orders or positions in the account.
+
 Wait for the production check to succeed before attempting live execution.
 When requesting help, share only the sanitized error line. Keep account
 balances, keys, tokens and OAuth callback URLs private.

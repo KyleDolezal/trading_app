@@ -630,3 +630,82 @@ def test_failure_during_armed_run_still_warns_and_does_not_retry(monkeypatch, ca
     fake.assert_called_once()
     message = capsys.readouterr().err
     assert "outstanding Schwab orders" in message and "secret" not in message
+
+
+@pytest.mark.parametrize("constraint", [
+    "cash balance after CASH_TO_SAVE", "cashAvailableForTrading",
+    "availableFundsNonMarginableTrade", "dayTradingBuyingPower", "MAX_TRADE_AMOUNT",
+])
+def test_check_identifies_binding_limit_without_orders(
+        cfg, live_check, monkeypatch, capsys, constraint):
+    settings = replace(Settings.load(LIVE), root=cfg.root)
+    data = balances()
+    account = data["securitiesAccount"]
+    values = account["currentBalances"]
+    if constraint == "MAX_TRADE_AMOUNT":
+        settings = replace(settings, cap=D("99.99"))
+    elif constraint == "cash balance after CASH_TO_SAVE":
+        values["cashBalance"] = settings.reserve
+    elif constraint == "cashAvailableForTrading":
+        values[constraint] = 0
+    else:
+        account["type"] = "MARGIN"
+        values.update(availableFundsNonMarginableTrade=900, dayTradingBuyingPower=750)
+        values[constraint] = 0
+    live_check.account_details.return_value = response(data)
+    monkeypatch.setattr(cli.Settings, "load", lambda env: settings)
+    monkeypatch.setattr(cli, "Massive", lambda settings: Market((100, 10)))
+    with pytest.raises(SystemExit) as exc:
+        run(["rotation", "check"])
+    assert exc.value.code == 1
+    output = capsys.readouterr()
+    assert f"limited by {constraint}" in output.out
+    assert "target shares 0" in output.out
+    assert "Insufficient capital for SGOV" in output.err
+    assert "$100.00" in output.err
+    assert "outstanding" not in output.err
+
+
+def test_zero_spendable_live_stops_before_intent_and_does_not_warn_about_orders(
+        cfg, live_check, monkeypatch, capsys):
+    live_check.account_details.return_value = response(balances(cash=500))
+    monkeypatch.setattr(cli, "now", lambda: AT)
+    monkeypatch.setattr(cli, "Massive", lambda settings: Market((100, 10)))
+    monkeypatch.setattr(cli, "run_day", lambda *args: run_day(*args, clock=lambda: AT))
+    with pytest.raises(SystemExit) as exc:
+        run(["rotation", "run", "--execute-live"])
+    assert exc.value.code == 1
+    err = capsys.readouterr().err
+    assert "CASH_TO_SAVE" in err and "This run submitted no orders." in err
+    assert "outstanding" not in err
+
+
+def test_preview_whole_share_boundary_and_weighted_minimum(cfg, capsys):
+    from rotation_live.engine import size_rotation
+    quotes = {"SGOV": Quote(D("100.32"), D("100.32"), AT),
+              "SETH": Quote(D("20"), D("20.01"), AT)}
+    weights = {"SGOV": D(".75"), "SETH": D(".25")}
+    with pytest.raises(Halt, match="133.76"):
+        size_rotation(cfg, Account(D("633.75"), D(1000), {}), weights, quotes)
+    budget, desired = size_rotation(cfg, Account(D("633.76"), D(1000), {}),
+                                    weights, quotes, preview=True)
+    assert budget == D("133.76") and desired == {"SGOV": 1, "SETH": 1}
+    assert "minimum for these weights $133.76" in capsys.readouterr().out
+
+
+def test_check_hold_with_no_free_cash_is_not_a_new_order(cfg, capsys):
+    book = Paper(D(0), {"SGOV": 10})
+    state = {"shares": {"SGOV": 10}, "weights": {"SGOV": "1.0"}}
+    check(cfg, state, Market((100, 10)), book, clock=lambda: AT)
+    assert "Unchanged allocation" in capsys.readouterr().out
+
+
+def test_preflight_rejects_rotation_before_selling_existing_position(cfg):
+    broker = Mock()
+    broker.snapshot.return_value = Account(D(500), D(0), {"ETHA": 1})
+    state = {"shares": {"ETHA": 1}, "weights": {"ETHA": "1.0"}}
+    with journal(cfg) as log:
+        with pytest.raises(Halt, match="Insufficient capital for SGOV"):
+            run_day(cfg, DAY, state, Market((100, 10)), broker, log, clock=lambda: AT)
+        assert not log.last()
+    broker.execute.assert_not_called()

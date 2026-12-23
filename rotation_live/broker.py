@@ -18,6 +18,7 @@ class Account:
     cash: Decimal
     capacity: Decimal
     shares: dict[str, int]
+    capacity_source: str = "paper cash"
 
     def spendable(self, reserve):
         return max(ZERO, min(self.cash - reserve, self.capacity))
@@ -93,13 +94,16 @@ def parse_account(data):
         raise Halt("Schwab omitted positions for a nonempty account")
     cash = decimal(balances["cashBalance"], "cash balance")
     if account["type"] == "CASH":
-        capacity = decimal(balances["cashAvailableForTrading"], "cash available")
+        fields = ["cashAvailableForTrading"]
     elif account["type"] == "MARGIN":
-        capacity = decimal(balances["availableFundsNonMarginableTrade"], "available funds")
+        fields = ["availableFundsNonMarginableTrade"]
         if "dayTradingBuyingPower" in balances:
-            capacity = min(capacity, decimal(balances["dayTradingBuyingPower"], "buying power"))
+            fields.append("dayTradingBuyingPower")
     else:
         raise Halt("Unsupported Schwab account type")
+    limits = {name: decimal(balances[name], name) for name in fields}
+    capacity = min(limits.values())
+    source = " and ".join(name for name, value in limits.items() if value == capacity)
     shares = {}
     for position in account.get("positions", []):
         symbol = position["instrument"]["symbol"]
@@ -111,7 +115,7 @@ def parse_account(data):
             raise Halt(f"Unsupported or ambiguous {symbol} holding")
         if quantity:
             shares[symbol] = int(quantity)
-    return Account(cash, capacity, shares)
+    return Account(cash, capacity, shares, source)
 
 
 def check_order_tree(order):

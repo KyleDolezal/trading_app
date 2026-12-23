@@ -8,7 +8,7 @@ from dotenv import dotenv_values
 
 from .broker import Schwab, schwab_client
 from .data import Massive, now
-from .engine import check, paper_account, run_day, scheduled_day
+from .engine import InsufficientEntryCapital, check, paper_account, run_day, scheduled_day
 from .journal import journal
 from .network import read
 from .settings import Halt, Settings
@@ -62,6 +62,8 @@ def execute(args, parser):
     try:
         env = {**dotenv_values(Path(__file__).resolve().parents[1] / ".env"), **os.environ}
         dispatch(args, env)
+    except InsufficientEntryCapital as exc:
+        parser.exit(1, f"Stopped. {exc} This run submitted no orders.\n")
     except Halt as exc:
         message = str(exc)
     except Exception as exc:
