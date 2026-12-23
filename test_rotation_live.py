@@ -709,3 +709,113 @@ def test_preflight_rejects_rotation_before_selling_existing_position(cfg):
             run_day(cfg, DAY, state, Market((100, 10)), broker, log, clock=lambda: AT)
         assert not log.last()
     broker.execute.assert_not_called()
+
+
+def margin_data(**changes):
+    data = balances(cash=15000)
+    account = data["securitiesAccount"]
+    account["type"] = "MARGIN"
+    account["currentBalances"] = {
+        "cashBalance": 15000, "availableFundsNonMarginableTrade": 12000,
+        "dayTradingBuyingPower": 0, "marginBalance": 0, "regTCall": 0,
+        "maintenanceCall": 0, **changes,
+    }
+    return data
+
+
+def test_cash_funding_requires_explicit_selection():
+    assert Settings.load(LIVE).funding == "standard"
+    assert Settings.load({**LIVE, "ROTATION_FUNDING": "cash"}).funding == "cash"
+    for value in ("", "true", "margin", "CASH"):
+        with pytest.raises(Halt, match="ROTATION_FUNDING"):
+            Settings.load({**LIVE, "ROTATION_FUNDING": value})
+    assert parse_account(margin_data()).spendable(5000) == 0
+    assert parse_account(margin_data(dayTradingBuyingPower=400)).spendable(5000) == 400
+
+
+@pytest.mark.parametrize("changes,expected", [
+    ({}, 10000),
+    ({"cashBalance": 5100}, 100),
+    ({"cashBalance": 4900, "dayTradingBuyingPower": 80000}, 0),
+    ({"availableFundsNonMarginableTrade": 501}, 501),
+    ({"availableFundsNonMarginableTrade": 0}, 0),
+    ({"cashAvailableForTrading": 121}, 121),
+    ({"cashAvailableForTrading": 0}, 0),
+])
+def test_opt_in_cash_sizing_keeps_cash_and_broker_bounds(changes, expected):
+    account = parse_account(margin_data(**changes), funding="cash")
+    assert account.spendable(5000) == expected
+    assert account.intraday_reference == changes.get("dayTradingBuyingPower", 0)
+
+
+@pytest.mark.parametrize("changes", [
+    {"dayTradingBuyingPower": -1}, {"dayTradingBuyingPower": "nan"},
+    {"availableFundsNonMarginableTrade": None}, {"cashAvailableForTrading": None},
+    {"marginBalance": -10}, {"marginBalance": 10}, {"isInCall": True},
+    {"dayTradingBuyingPowerCall": 5}, {"maintenanceCall": 1}, {"regTCall": 10},
+])
+def test_cash_sizing_blocks_margin_issues_and_invalid_balances(changes):
+    with pytest.raises(Halt):
+        parse_account(margin_data(**changes), funding="cash")
+
+
+def test_cash_sizing_respects_restrictions_and_cash_accounts():
+    for flag in ("isClosingOnlyRestricted", "pfcbFlag"):
+        data = margin_data()
+        data["securitiesAccount"][flag] = True
+        with pytest.raises(Halt, match="restricted"):
+            parse_account(data, funding="cash")
+    data = margin_data()
+    data["securitiesAccount"]["projectedBalances"] = {"isInCall": True}
+    with pytest.raises(Halt, match="margin call"):
+        parse_account(data, funding="cash")
+    assert parse_account(balances(), funding="cash") == parse_account(balances())
+
+
+def test_sgov_cash_preview_and_execution_agree_with_zero_intraday_power(
+        tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+
+    env = {**LIVE, "MAX_TRADE_AMOUNT": "10000", "CASH_TO_SAVE": "5000"}
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(cli, "dotenv_values", lambda path: env)
+    for key in (*env, "ROTATION_FUNDING"):
+        monkeypatch.delenv(key, raising=False)
+    client, _ = schwab_fixtures()
+    client.account_details.side_effect = None
+    client.account_details.return_value = response(margin_data())
+    market = Market((100, 10))
+    quote = market.quote
+    market.quote = lambda s: Quote(D("100.32"), D("100.32"), AT) if s == "SGOV" else quote(s)
+    monkeypatch.setattr(cli, "Massive", lambda settings: market)
+    monkeypatch.setattr(cli, "now", lambda: AT)
+    monkeypatch.setattr(cli, "schwab_client", lambda *args, **kwargs: client)
+    monkeypatch.setattr(cli, "check", lambda *args: check(*args, clock=lambda: AT))
+    monkeypatch.setattr(cli, "run_day", lambda *args: run_day(*args, clock=lambda: AT))
+
+    with pytest.raises(SystemExit):
+        run(["rotation", "check"])
+    assert "limited by dayTradingBuyingPower" in capsys.readouterr().out
+
+    monkeypatch.setenv("ROTATION_FUNDING", "cash")
+    run(["rotation", "check"])
+    preview = capsys.readouterr().out
+    assert "ROTATION_FUNDING=cash" in preview
+    assert "dayTradingBuyingPower $0.00 (informational" in preview
+    assert "SGOV 100.00% | allocation $10000.00 | buy limit $100.32 | target shares 99" in preview
+    client.place_order.assert_not_called()
+    client.cancel_order.assert_not_called()
+    with pytest.raises(SystemExit):
+        run(["rotation", "run"])
+    client.place_order.assert_not_called()
+
+    order = Order("SGOV", "BUY", 99, D("100.32"))
+    filled = margin_data(cashBalance=5068.32, availableFundsNonMarginableTrade=68.32)
+    filled["securitiesAccount"]["positions"] = [
+        {"instrument": {"symbol": "SGOV"}, "longQuantity": 99, "shortQuantity": 0}]
+    client.account_details.side_effect = [response(margin_data()), response(filled)]
+    client.order_details.return_value = response({
+        **order.payload(), "orderId": 42, "status": "FILLED", "filledQuantity": 99})
+    run(["rotation", "run", "--execute-live"])
+    client.place_order.assert_called_once_with(env["ACCOUNT_NUMBER"], order.payload())
+    assert order.price * order.quantity == D("9931.68")

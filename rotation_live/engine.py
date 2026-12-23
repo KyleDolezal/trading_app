@@ -105,6 +105,9 @@ def check(settings, state, market, broker, clock=now):
     print(f"CASH_TO_SAVE ${settings.reserve:.2f} | "
           f"cash minus reserve ${account.cash - settings.reserve:.2f} | "
           f"{account.capacity_source} ${account.capacity:.2f}")
+    if account.intraday_reference is not None:
+        print(f"dayTradingBuyingPower ${account.intraday_reference:.2f} "
+              "(informational only for cash sizing)")
     signal, _ = signal_for(market, day, state)
     weights = targets(signal.regime, settings.weight)
     describe(signal, weights)

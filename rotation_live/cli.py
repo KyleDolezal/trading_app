@@ -28,12 +28,14 @@ def dispatch(args, env):
         if not day:
             return
     print(f"Rotation | {settings.mode} | {args.mode}", flush=True)
+    if live:
+        print(f"ROTATION_FUNDING={settings.funding}", flush=True)
     with journal(settings) as log, ExitStack() as resources:
         def live_broker(interactive=False):
             client = read("Schwab session setup", schwab_client, env, settings.root,
                           interactive=interactive)
             resources.callback(client.close)
-            return Schwab(client, settings.account, now)
+            return Schwab(client, settings.account, now, funding=settings.funding)
 
         if args.mode in ("authorize", "recover"):
             account = live_broker(interactive=args.mode == "authorize").snapshot()

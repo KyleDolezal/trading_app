@@ -19,6 +19,7 @@ class Account:
     capacity: Decimal
     shares: dict[str, int]
     capacity_source: str = "paper cash"
+    intraday_reference: Decimal | None = None
 
     def spendable(self, reserve):
         return max(ZERO, min(self.cash - reserve, self.capacity))
@@ -84,7 +85,22 @@ def schwab_client(env, root, interactive=False):
     return client
 
 
-def parse_account(data):
+def check_cash_funding(account):
+    """Do not switch to cash sizing in the presence of a reported margin issue."""
+    for key in ("currentBalances", "projectedBalances"):
+        balances = account.get(key, {})
+        if balances.get("isInCall"):
+            raise Halt("Schwab reports a margin call. Review the account before trading.")
+        for name in ("maintenanceCall", "regTCall", "dayTradingBuyingPowerCall",
+                     "dayTradingEquityCall"):
+            if name in balances and decimal(balances[name], name) != 0:
+                raise Halt(f"Schwab reports a nonzero {name}. Review the account before trading.")
+    current = account["currentBalances"]
+    if decimal(current.get("marginBalance", 0), "marginBalance") != 0:
+        raise Halt("Cash sizing requires a zero margin balance. Review the account.")
+
+
+def parse_account(data, *, funding="standard"):
     account = data["securitiesAccount"]
     if account.get("isClosingOnlyRestricted") or account.get("pfcbFlag"):
         raise Halt("Schwab account restricted")
@@ -93,11 +109,22 @@ def parse_account(data):
             balances.get("longMarketValue", 0), "long market value") > 0:
         raise Halt("Schwab omitted positions for a nonempty account")
     cash = decimal(balances["cashBalance"], "cash balance")
+    intraday_reference = None
     if account["type"] == "CASH":
         fields = ["cashAvailableForTrading"]
     elif account["type"] == "MARGIN":
         fields = ["availableFundsNonMarginableTrade"]
-        if "dayTradingBuyingPower" in balances:
+        if funding == "cash":
+            check_cash_funding(account)
+            # Keep the reserve and current non-marginable limit. Never add
+            # intraday buying power or general margin buying power to cash.
+            if "cashAvailableForTrading" in balances:
+                fields.append("cashAvailableForTrading")
+            if "dayTradingBuyingPower" in balances:
+                intraday_reference = decimal(balances["dayTradingBuyingPower"], "dayTradingBuyingPower")
+                if intraday_reference < 0:
+                    raise Halt("Schwab reports negative dayTradingBuyingPower. Review the account.")
+        elif "dayTradingBuyingPower" in balances:
             fields.append("dayTradingBuyingPower")
     else:
         raise Halt("Unsupported Schwab account type")
@@ -115,7 +142,7 @@ def parse_account(data):
             raise Halt(f"Unsupported or ambiguous {symbol} holding")
         if quantity:
             shares[symbol] = int(quantity)
-    return Account(cash, capacity, shares, source)
+    return Account(cash, capacity, shares, source, intraday_reference)
 
 
 def check_order_tree(order):
@@ -135,11 +162,12 @@ def matches(detail, order):
 
 
 class Schwab:
-    def __init__(self, client, account, clock, sleep=time.sleep):
+    def __init__(self, client, account, clock, sleep=time.sleep, *, funding="standard"):
         self.client = client
         self.account = account
         self.clock = clock
         self.sleep = sleep
+        self.funding = funding
         self.known = set()
 
     def orders(self):
@@ -155,8 +183,9 @@ class Schwab:
         for order in rows:
             check_order_tree(order)
         self.known = {str(item["orderId"]) for item in rows}
-        return parse_account(read_json("Schwab balances and positions",
-                                       self.client.account_details, self.account, fields="positions"))
+        data = read_json("Schwab balances and positions",
+                         self.client.account_details, self.account, fields="positions")
+        return parse_account(data, funding=self.funding)
 
     def _details(self, order_id, order):
         row = read_json("Schwab order status", self.client.order_details, self.account, order_id)

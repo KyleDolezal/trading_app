@@ -89,7 +89,7 @@ reserve, the limiting account field and the estimated target share counts.
 Keep this output private. `MAX_TRADE_AMOUNT` sets a ceiling. Raising it
 cannot free cash held back by the reserve or increase broker capacity.
 For a cash account, the app uses `cashAvailableForTrading`. For a margin
-account, it uses the lower of `availableFundsNonMarginableTrade` and
+account, the default `ROTATION_FUNDING=standard` uses the lower of `availableFundsNonMarginableTrade` and
 `dayTradingBuyingPower` when the latter is present. A reported zero counts.
 Verify the field in Schwab and the effective settings before changing anything.
 
@@ -104,11 +104,42 @@ Wait for the production check to succeed before attempting live execution.
 When requesting help, share only the sanitized error line. Keep account
 balances, keys, tokens and OAuth callback URLs private.
 
+### Cash-funded sizing in a Schwab margin account
+
+The default settings can give a zero budget when `dayTradingBuyingPower` is zero.
+Schwab distinguishes [cash available to trade](https://www.schwab.com/content/how-to-understand-account-balance-and-available-margin)
+from [intraday margin buying power](https://www.schwab.com/learn/story/understanding-intraday-margin-buying-power).
+The rotation can hold positions overnight. To preview cash-funded sizing on
+Linux or macOS, keep production mode selected and override only this one check.
+
+```sh
+ROTATION_FUNDING=cash python app.py rotation check
+```
+
+With `cash`, a nonnegative `dayTradingBuyingPower` is informational. The
+runner checks `cashBalance` less `CASH_TO_SAVE`, requires
+`availableFundsNonMarginableTrade` and also respects `cashAvailableForTrading`
+when present in current balances. A zero in either applicable funds field
+still limits purchases to zero. The total cap and whole-share rules still
+apply. The runner stops on negative intraday power, a reported nonzero
+margin balance, account restrictions or a detected margin call. The funding
+setting does not change cash accounts, the paper book or offline simulations.
+
+Check **Accounts → Balances → Funds Available → To Trade → Cash & Cash
+Investments** in Schwab. Review the order preview and resolve any unexplained
+restrictions with Schwab before enabling live purchases. This setting changes
+the app's sizing calculation only. It cannot change account permissions,
+enforce cash settlement at the broker or guarantee that no interest accrues.
+
+Setting `ROTATION_FUNDING=cash` in `.env` also changes future live runs,
+including existing schedules. A purchase previously blocked by a zero intraday
+limit can then go through. Keep the default unless that is intentional.
+
 ### How daily execution works
 
 - The runner accepts starts from 08:25:05 until just before 08:35 Chicago time. It skips weekends, holidays and early closes. It fetches the completed 08:24 one-minute bars for `X:BTCUSD` and `X:ETHUSD` from Massive. The first run fetches 50 prior full sessions. Later runs cache history and replay any missed decisions without submitting historical orders. The first signal starts neutral. A missing bar stops the run.
 - Orders use fresh regular-session quotes from 08:30 until just before 08:35. The runner rejects pre-open, future, crossed or more than 10-second-old quotes and spreads over 50 basis points. It uses regular-session DAY limit orders at the bid for sales and ask for purchases, rounded outward to cents. This cannot guarantee auction prices or fills.
-- At a change of allocation, the dollar budget is the smaller of the cap and the value of managed holdings at the bid plus available cash after the reserve, subject to broker capacity. Cash accounts use cash available for trading. Margin accounts also use non-marginable funds and day-trading buying power when reported. The runner never sizes a purchase using borrowed buying power alone. It floors each share count, keeps overlapping holdings, sells excess first and verifies fills and new positions before proceeding. Uninvested cash can remain. If the broker has not credited proceeds, purchases may stop.
+- At a change of allocation, the dollar budget is the smaller of the cap and the value of managed holdings at the bid plus available cash after the reserve, subject to the account and funding limits above. The runner floors each share count, keeps overlapping holdings, sells excess first and verifies fills and new positions before proceeding. Uninvested cash can remain. If the broker has not credited proceeds, purchases may stop.
 - `MAX_TRADE_AMOUNT` applies across all legs at entry or rotation. The cap and reserve apply to sizing before fees. Market appreciation can increase exposure. Changing the cap or reserve alone does not resize an unchanged allocation. The runner leaves unrelated holdings alone. Any active account order, restricted account, unsupported managed position, or truncated order history (3,000 orders over 364 days) stops execution.
 - Offline simulation uses fractional shares and opening prices. The live feed uses USD pairs, which can differ from historical USDT pairs. Paper and broker results will differ from historical returns.
 

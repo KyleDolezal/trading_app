@@ -50,6 +50,7 @@ class Settings:
     stocks_key: str = field(repr=False)
     account: str = field(repr=False)
     root: Path
+    funding: str = "standard"
 
     @classmethod
     def load(cls, env):
@@ -57,6 +58,9 @@ class Settings:
         if mode not in ("paper", "production"):
             raise Halt("TRADING_MODE must be paper or production")
         live = mode == "production"
+        funding = env.get("ROTATION_FUNDING", "standard")
+        if funding not in ("standard", "cash"):
+            raise Halt("ROTATION_FUNDING must be standard or cash")
         weight = decimal(env.get("INVERSE_WEIGHT", "0.25"), "INVERSE_WEIGHT")
         if not 0 <= weight <= 1:
             raise Halt("INVERSE_WEIGHT must be between 0 and 1")
@@ -70,4 +74,5 @@ class Settings:
                    common or required(env, "CURRENCY_API_KEY"),
                    common or required(env, "EQUITY_API_KEY"),
                    required(env, "ACCOUNT_NUMBER") if live else "",
-                   Path.home() / ".local" / "state" / "trading_app" / "rotation")
+                   Path.home() / ".local" / "state" / "trading_app" / "rotation",
+                   funding=funding)
