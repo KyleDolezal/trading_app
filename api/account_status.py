@@ -1,5 +1,6 @@
 import os
-import schwabdev 
+import schwabdev
+from decimal import Decimal
 import time
 import logging
 logger = logging.getLogger(__name__)
@@ -19,30 +20,30 @@ class AccountStatus(ApiBase):
         self.update_positions()
         
     def parse_account_info(self, account_response):
-        current_cash = account_response.get('securitiesAccount').get('currentBalances').get('cashBalance')
-        
-        dtbp = account_response.get('securitiesAccount').get('currentBalances').get('dayTradingBuyingPower')
-
+        account = account_response["securitiesAccount"]
+        current_cash = account["currentBalances"]["cashBalance"]
         position_balance = None
-        for position in account_response.get('securitiesAccount').get('positions'):
+        for position in account.get("positions") or []:
             if position.get('instrument').get('symbol') == self.target_symbol:
                 position_balance = position.get('marketValue')
         return {
-            "tradable_funds": self.calculate_tradable_funds(current_cash, self.cash_to_save, dtbp),
+            "tradable_funds": self.calculate_tradable_funds(current_cash, self.cash_to_save),
             "position_balance": position_balance
         }
 
-    def calculate_tradable_funds(self, current_cash, cash_to_save, dtbp):
-        usable_cash = current_cash - int(float(cash_to_save))
-        return min(usable_cash, dtbp)
-    
+    def calculate_tradable_funds(self, current_cash, cash_to_save):
+        cash, reserve = Decimal(str(current_cash)), Decimal(str(cash_to_save))
+        if not cash.is_finite() or not reserve.is_finite() or reserve < 0:
+            raise ValueError("Invalid cash balance or reserve")
+        return float(max(0, cash - reserve))
+
     def calculate_buyable_shares(self):
         price = self.equity_client.get_equity_quote(self.target_symbol)
         while price == 0 or price == None:
             logger.info('Waiting for equity client bootstrap')
             time.sleep(1)
             price = self.equity_client.get_equity_quote(self.target_symbol)
-        shares = int(round(self.funds / price, 0))
+        shares = int(Decimal(str(self.funds)) // Decimal(str(price)))
             
         return {"price": price, "shares": shares}
     

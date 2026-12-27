@@ -98,7 +98,7 @@ def test_calculate_tradable_funds(mocker):
     astat = AccountStatus(MockEqClient(), 'SCHB', ['SCHB'])
     astat.pg_adapter = MockPGClient()
     astat.num_clients = 1
-    assert astat.calculate_tradable_funds(100, 50, 60) == 50
+    assert astat.calculate_tradable_funds(100, 50) == 50
 
 def test_parse_account_info(mocker):
     os.environ["ACCOUNT_NUMBER"] = '123'
@@ -260,3 +260,19 @@ def test_calculate_sellable_shares(mocker):
     accountStatus.pg_adapter = MockPGClient()
 
     assert accountStatus.calculate_sellable_shares() == 2
+
+
+@pytest.mark.parametrize("legacy", [{}, {"dayTradingBuyingPower": 0}, {"dayTradingBuyingPower": None}])
+def test_cash_after_reserve_ignores_legacy_limit(legacy):
+    account = AccountStatus.__new__(AccountStatus)
+    account.cash_to_save = "10.75"
+    account.target_symbol = "TQQQ"
+    balances = {"cashBalance": 100, "buyingPower": 10000, **legacy}
+    result = account.parse_account_info({"securitiesAccount": {"currentBalances": balances}})
+    assert result == {"tradable_funds": 89.25, "position_balance": None}
+    account.equity_client = MockEqClient()
+    account.funds = result["tradable_funds"]
+    assert account.calculate_buyable_shares()["shares"] == 1
+    assert account.calculate_tradable_funds(10, "10.75") == 0
+    with pytest.raises(ValueError):
+        account.calculate_tradable_funds(10, "-1")
