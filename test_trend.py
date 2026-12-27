@@ -11,7 +11,7 @@ from trend import cli
 from trend.backtest import replay
 from trend.broker import Order, Paper, Schwab, check_order_tree, parse_account
 from trend.data import CT, ET, Massive, Quote, prior_sessions, trade_day
-from trend.engine import run_day
+from trend.engine import budget, run_day
 from trend.journal import journal
 from trend.settings import Halt, Settings
 from trend.strategy import decide
@@ -83,7 +83,7 @@ def test_massive_uses_only_completed_sessions(cfg):
         source.closes(DAY)
 
 
-def test_check_does_not_place_orders(monkeypatch, cfg):
+def test_check_does_not_place_orders(monkeypatch, cfg, capsys):
     source = Mock(wraps=market(RISING))
     source.http = Mock()
     monkeypatch.setattr(cli, "Massive", lambda _: source)
@@ -92,9 +92,36 @@ def test_check_does_not_place_orders(monkeypatch, cfg):
     monkeypatch.setattr(cli, "schwab_client", Mock(side_effect=AssertionError))
     monkeypatch.setattr(Paper, "execute", Mock(side_effect=AssertionError))
     cli.dispatch(SimpleNamespace(command="check"), ENV)
+    assert "uncapped (all spendable cash)" in capsys.readouterr().out
     source.quote.assert_called_once_with("TQQQ")
     with journal(cfg) as log:
         assert log.last() == {}
+
+
+def test_reinvest_profits_above_initial_cash_with_reserve(cfg):
+    cfg = replace(cfg, reserve=D("500"))
+    paper = Paper(D("10500"), {})
+    with journal(cfg) as log:
+        process(cfg, log, paper)
+        assert log.last()["shares"] == {"TQQQ": 100}
+        sale = NOW + timedelta(days=4)
+        source = market(FALLING, sale)
+        source.quote = lambda symbol: Quote(D("150"), D("150.01"), sale)
+        run_day(cfg, sale.date(), log.last(), source, paper, log, clock=lambda: sale)
+        assert paper.snapshot().cash == D("15500")
+        process(cfg, log, paper, instant=NOW + timedelta(days=5))
+        assert log.last()["shares"] == {"TQQQ": 150}
+        assert paper.snapshot().cash == D("500")
+
+
+def test_production_compounding_honors_reserve_and_schwab_limits():
+    cfg = Settings.load({**PROD, "MAX_TRADE_AMOUNT": "uncapped"})
+    book = margin(cashBalance=15500, availableFundsNonMarginableTrade=20000)
+    assert budget(cfg, book) == 15000
+    assert budget(Settings.load(PROD), book) == 10000
+    assert budget(cfg, margin(cashBalance=15500, availableFundsNonMarginableTrade=11200)) == 11200
+    with pytest.raises(Halt, match="MAX_TRADE_AMOUNT"):
+        Settings.load({k: v for k, v in PROD.items() if k != "MAX_TRADE_AMOUNT"})
 
 
 def test_cash_hold_exit_and_duplicate_launch(cfg):
@@ -159,6 +186,7 @@ def test_live_requires_both_switches(env, flag):
 
 
 @pytest.mark.parametrize("key,value", [("CASH_TO_SAVE", ""), ("CASH_TO_SAVE", "-1"),
+                                       ("MAX_TRADE_AMOUNT", ""), ("MAX_TRADE_AMOUNT", "uncap"),
                                        ("MAX_TRADE_AMOUNT", "0"), ("MAX_TRADE_AMOUNT", "NaN"),
                                        ("TREND_SGOV", "yes")])
 def test_production_settings_fail_closed(key, value):

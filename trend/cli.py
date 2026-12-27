@@ -21,6 +21,9 @@ def dispatch(args, env):
     cfg = Settings.load(env)
     live = cfg.mode == "production"
     print(f"Trend | {cfg.mode} | {args.command} | SGOV {cfg.sgov}", flush=True)
+    if args.command in ("check", "run"):
+        sizing = "uncapped (all spendable cash)" if cfg.cap is None else f"cap ${cfg.cap:.2f}"
+        print(f"Entry sizing | {sizing} | cash reserve ${cfg.reserve:.2f}", flush=True)
     if args.command == "run" and live != args.execute_live:
         raise Halt("Live orders require TRADING_MODE=production and --execute-live together")
     if args.command in ("authorize", "recover") and not live:

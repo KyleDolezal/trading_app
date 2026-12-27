@@ -28,7 +28,7 @@ Edit the repository's `.env` without replacing existing credentials. Shell varia
 | `TRADING_MODE=paper` | Default. No Schwab connection or real orders. |
 | `EQUITY_API_KEY` | Massive stocks key. Falls back to `MASSIVE_API_KEY`. Requires split-adjusted daily QQQ bars and real-time last NBBO for traded ETFs. |
 | `PAPER_INITIAL_CASH=10000` | Starting balance for a new paper journal. Paper fills at the quoted limit, without distributions, interest or fees. |
-| `MAX_TRADE_AMOUNT=10000` | Maximum dollars per new purchase. Gains above the cap stay in cash on the next entry. Set explicitly in production. |
+| `MAX_TRADE_AMOUNT=uncapped` | Reinvest all spendable cash at each new entry. Default in paper mode. Production requires an explicit value. A positive dollar amount still limits each purchase. |
 | `CASH_TO_SAVE=0` | Dollars of cash to leave untouched. Set explicitly in production. |
 | `TREND_SGOV=false` | Optional five-session cash wait followed by SGOV when true. |
 
@@ -45,20 +45,24 @@ Launch `run` **once each trading morning**, for example at 08:20 America/Chicago
 
 Use one machine, one account and one runner. Start with no TQQQ or SGOV holdings and no open orders. Both tickers are reserved for this strategy even when SGOV is disabled. Disable dividend reinvestment for both. Avoid simultaneous manual or automated trades, including other strategies using the same cash.
 
-Set `TRADING_MODE=production`, explicitly review the cap and reserve, and supply `APP_KEY`, `APP_SECRET`, `ACCOUNT_NUMBER` (Schwab account **hash**, not the displayed number) and the registered `SCHWAB_CALLBACK_URL` (default `https://127.0.0.1`). Authorize interactively on the machine and OS account that will run the strategy. Repeat authorization if refresh access expires.
+**To enable full compounding**, replace `MAX_TRADE_AMOUNT=10000` with `MAX_TRADE_AMOUNT=uncapped` in your existing configuration. Review `CASH_TO_SAVE` first. This uses all eligible account cash above the reserve, including deposits and proceeds from unrelated sales. Existing numeric caps remain in effect. Missing or blank values stop production startup.
+
+For example, after a sale leaves $15,500 in cash with a $500 reserve, the next entry can use up to $15,000, subject to Schwab limits and whole-share rounding. Losses also reduce the next purchase. Changing this setting leaves existing positions unchanged until the strategy exits and reenters.
+
+Set `TRADING_MODE=production` and supply `APP_KEY`, `APP_SECRET`, `ACCOUNT_NUMBER` (Schwab account **hash**, not the displayed number) and the registered `SCHWAB_CALLBACK_URL` (default `https://127.0.0.1`). Authorize interactively on the machine and OS account that will run the strategy. Repeat authorization if refresh access expires.
 
 ```bash
 python app.py trend authorize
 python app.py trend check
 ```
 
-Verify the account, positions, cash and signal before enabling orders. Only the following command in production can send live orders.
+Verify the account, positions, cash and signal before enabling orders. For full compounding, confirm that `check` shows `uncapped (all spendable cash)` and the intended cash reserve. Only the following command in production can send live orders.
 
 ```bash
 python app.py trend run --execute-live
 ```
 
-The runner sells first, verifies the fill and re-reads balances. It sizes whole shares using cash after reserve, the entry cap and reported trading funds. It checks `cashAvailableForTrading` for cash accounts and `availableFundsNonMarginableTrade` for margin accounts, plus cash available for trading when reported. Neither this strategy nor legacy `api/account_status.py` uses `dayTradingBuyingPower`. Reported restrictions, margin debt or calls can still block the trend runner. If funds cannot buy one share, it stays in cash and reevaluates next session.
+The runner sells first, verifies the fill and re-reads balances. It sizes whole shares using cash after reserve, reported trading funds and any optional numeric cap. It checks `cashAvailableForTrading` for cash accounts and `availableFundsNonMarginableTrade` for margin accounts, plus cash available for trading when reported. Neither this strategy nor legacy `api/account_status.py` uses `dayTradingBuyingPower`. Reported restrictions, margin debt or calls can still block the trend runner. If funds cannot buy one share, it stays in cash and reevaluates next session.
 
 Orders are regular-session DAY limits at the ask for buys or bid for sells, rounded outward to cents. The runner rejects pre-open quotes, quotes over 10 seconds old, future timestamps and spreads over 0.5%. It requests cancellation for a still-working order after about 15 seconds of polling. **A timeout or process exit does not guarantee cancellation.** Inspect orders in Schwab immediately after any failure.
 
@@ -82,6 +86,6 @@ python app.py trend backtest daily.csv --cap 10000 --sgov
 
 Supply ascending consecutive NYSE sessions with ISO dates and columns `date,qqq_close,tqqq_open,tqqq_close`. Add `sgov_open,sgov_close` for SGOV. Use split-adjusted QQQ closes and consistently adjusted ETF opens and closes, including distributions for total-return comparisons. The first 150 rows (155 with SGOV) are warm-up only.
 
-Replay ignores `.env`. It compounds the entire balance by default, assumes fractional fills at the next open and charges five basis points per side, including liquidation at the final close. With a cap, it targets the study's capped allocation weight after entry costs. Drawdown uses open and close marks. Actual orders use whole shares, current quotes and a hard purchase cap. The replay omits taxes, cash interest, intraday extremes and failed fills.
+Replay ignores `.env`. It compounds the entire balance by default, assumes fractional fills at the next open and charges five basis points per side, including liquidation at the final close. With a cap, it targets the study's capped allocation weight after entry costs. Drawdown uses open and close marks. Actual orders use whole shares, current quotes and the configured cash limits. The replay omits taxes, cash interest, intraday extremes and failed fills.
 
 Run the standalone tests with `python -m pip install pytest` and `python -m pytest -q test_trend.py`. The full suite also needs the legacy dependencies.

@@ -24,15 +24,17 @@ def verified_book(broker, state):
 
 
 def budget(settings, book):
-    return min(settings.cap, book.spendable(settings.reserve))
+    funds = book.spendable(settings.reserve)
+    return funds if settings.cap is None else min(settings.cap, funds)
 
 
 def check(settings, market, day, broker, state):
     target = decision(settings, market, day)
     book = verified_book(broker, state)
     print(f"Read only | shares {book.shares} | spendable cash after reserve and limits "
-          f"${budget(settings, book):.2f} | cap ${settings.cap:.2f}")
-    if book.capacity < min(settings.cap, book.cash - settings.reserve):
+          f"${budget(settings, book):.2f}")
+    if (book.capacity < book.cash - settings.reserve
+            and (settings.cap is None or book.capacity < settings.cap)):
         print(f"Limited by {book.capacity_source}")
     for symbol in sorted(set(book.shares) | ({target} if target != "CASH" else set())):
         quote = market.quote(symbol)

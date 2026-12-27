@@ -42,7 +42,7 @@ def money(env, name, default=None):
 @dataclass(frozen=True)
 class Settings:
     mode: str
-    cap: Decimal
+    cap: Decimal | None
     reserve: Decimal
     paper_cash: Decimal
     sgov: bool
@@ -59,9 +59,13 @@ class Settings:
         bills = env.get("TREND_SGOV", "false")
         if bills not in ("true", "false"):
             raise Halt("TREND_SGOV must be true or false")
-        cap = money(env, "MAX_TRADE_AMOUNT", None if live else "10000")
-        if not cap:
-            raise Halt("MAX_TRADE_AMOUNT must be positive")
+        # Never interpret a missing live setting or a typo as permission to use all cash.
+        cap = None
+        if live or "MAX_TRADE_AMOUNT" in env:
+            if required(env, "MAX_TRADE_AMOUNT") != "uncapped":
+                cap = money(env, "MAX_TRADE_AMOUNT")
+                if cap == 0:
+                    raise Halt("MAX_TRADE_AMOUNT must be positive or 'uncapped'")
         return cls(mode, cap, money(env, "CASH_TO_SAVE", None if live else "0"),
                    ZERO if live else money(env, "PAPER_INITIAL_CASH", "10000"),
                    bills == "true", (env.get("EQUITY_API_KEY") or "").strip()
